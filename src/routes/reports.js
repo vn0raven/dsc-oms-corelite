@@ -175,11 +175,11 @@ export function createReportsRouter(pool) {
       const where = [];
       if (req.query.startDate) {
         params.push(String(req.query.startDate));
-        where.push(`t.created_at::date >= $${params.length}::date`);
+        where.push(`(t.created_at AT TIME ZONE 'UTC')::date >= $${params.length}::date`);
       }
       if (req.query.endDate) {
         params.push(String(req.query.endDate));
-        where.push(`t.created_at::date <= $${params.length}::date`);
+        where.push(`(t.created_at AT TIME ZONE 'UTC')::date <= $${params.length}::date`);
       }
       if (req.query.departmentId) {
         params.push(String(req.query.departmentId));

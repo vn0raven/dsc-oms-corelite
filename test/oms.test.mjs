@@ -296,6 +296,82 @@ test('DSC OMS Core-Lite CS 213 Complete PostgreSQL Verification Suite', async (t
   assert.equal((await req(baseUrl, `/api/departments/${tempDept.body.department.id}`, { method: 'DELETE', cookie: adminCookie })).status, 200);
   evidence.cases['TC-DEL-01'] = { status: 'PASS', taskDeleteGuard: 409, deptDeleteGuard: 409 };
 
+  // TC-AUDIT-01: Audit hardening regression checks (Event Staff scope, Assignee status guard, UTC Detailed Report)
+  const staffAppt = await req(baseUrl, '/api/events/evt_git_workshop/appointments', {
+    method: 'POST',
+    cookie: leadCookie,
+    body: { userId: 'usr_exec', role: 'Event Staff' },
+  });
+  assert.equal(staffAppt.status, 201);
+  assert.equal(
+    (await req(baseUrl, `/api/events/evt_git_workshop/appointments/${staffAppt.body.appointment.id}`, {
+      method: 'PATCH',
+      cookie: execCookie,
+      body: { status: 'Accepted' },
+    })).status,
+    200
+  );
+  const staffEvDetail = await req(baseUrl, '/api/events/evt_git_workshop', { cookie: execCookie });
+  assert.equal(staffEvDetail.status, 200);
+  assert.equal(staffEvDetail.body.event.canCreateEventTask, false);
+  assert.equal(
+    (await req(baseUrl, '/api/events/evt_git_workshop/tasks', {
+      method: 'POST',
+      cookie: execCookie,
+      body: { title: 'Blocked Event Staff Task', departmentId: 'dept_tech' },
+    })).status,
+    403
+  );
+  await assert.rejects(
+    () =>
+      adminPool.query(
+        `INSERT INTO tasks (id, title, department_id, event_id, created_by, status)
+         VALUES ('task_staff_blocked', 'DB Trigger Check', 'dept_tech', 'evt_git_workshop', 'usr_exec', 'Created')`
+      ),
+    /EVENT_TASK_GUARD/i
+  );
+
+  assert.equal(
+    (await req(baseUrl, '/api/tasks/task_101', { method: 'PATCH', cookie: memberCookie, body: { status: 'Created' } })).status,
+    403
+  );
+  assert.equal(
+    (await req(baseUrl, '/api/tasks/task_101', { method: 'PATCH', cookie: memberCookie, body: { status: 'Archived' } })).status,
+    403
+  );
+  assert.equal(
+    (await req(baseUrl, '/api/tasks/task_101', { method: 'PATCH', cookie: memberCookie, body: { status: 'Ongoing', progress: 40 } })).status,
+    200
+  );
+  assert.equal(
+    (await req(baseUrl, '/api/tasks/task_101', { method: 'PATCH', cookie: memberCookie, body: { status: 'Completed' } })).status,
+    200
+  );
+  assert.equal(
+    (await req(baseUrl, '/api/tasks/task_101', { method: 'PATCH', cookie: memberCookie, body: { status: 'Archived' } })).status,
+    403
+  );
+
+  await adminPool.query(
+    `INSERT INTO tasks (id, title, department_id, created_by, status, created_at)
+     VALUES ('task_utc_edge', 'UTC Boundary Check', 'dept_tech', 'usr_lead', 'Created', '2026-10-31T23:30:00Z')`
+  );
+  const octEdge = await req(baseUrl, '/api/reports/detailed?startDate=2026-10-31&endDate=2026-10-31', { cookie: adminCookie });
+  assert.equal(octEdge.status, 200);
+  assert.ok(octEdge.body.report.rows.some((t) => t.id === 'task_utc_edge'));
+  const novEdge = await req(baseUrl, '/api/reports/detailed?startDate=2026-11-01&endDate=2026-11-01', { cookie: adminCookie });
+  assert.equal(novEdge.status, 200);
+  assert.ok(!novEdge.body.report.rows.some((t) => t.id === 'task_utc_edge'));
+  await adminPool.query('DELETE FROM tasks WHERE id = $1', ['task_utc_edge']);
+
+  evidence.cases['TC-AUDIT-01'] = {
+    status: 'PASS',
+    eventStaffApiBlocked: 403,
+    eventStaffTriggerBlocked: true,
+    memberStatusBypassBlocked: 403,
+    utcBoundaryExactMatch: true,
+  };
+
   // TC-12: Audit trail completeness
   const auditRes = await req(baseUrl, '/api/reports/audit-log?page=1&pageSize=30', { cookie: adviserCookie });
   assert.equal(auditRes.status, 200);

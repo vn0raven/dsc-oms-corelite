@@ -1,5 +1,5 @@
 {
-  "executedAt": "2026-11-29T08:40:38.100Z",
+  "executedAt": "2026-11-29T16:07:27.079Z",
   "dbms": "PostgreSQL 18",
   "schemaTables": 11,
   "cases": {
@@ -11,7 +11,7 @@
     },
     "TC-01": {
       "status": "PASS",
-      "taskId": "task_e6d93bbe"
+      "taskId": "task_04930ac6"
     },
     "TC-02": {
       "status": "PASS",
@@ -105,23 +105,30 @@
       "taskDeleteGuard": 409,
       "deptDeleteGuard": 409
     },
+    "TC-AUDIT-01": {
+      "status": "PASS",
+      "eventStaffApiBlocked": 403,
+      "eventStaffTriggerBlocked": true,
+      "memberStatusBypassBlocked": 403,
+      "utcBoundaryExactMatch": true
+    },
     "TC-12": {
       "status": "PASS",
       "verifiedActions": [
+        "TASK_UPDATED",
+        "EVENT_APPOINTMENT_ACCEPTED",
+        "EVENT_APPOINTMENT_PROPOSED",
         "DEPARTMENT_DELETED",
         "DEPARTMENT_CREATED",
         "TASK_DELETED",
         "TASK_CREATED",
         "DATAMART_REFRESHED",
         "DEPARTMENT_UPDATED",
-        "EVENT_APPOINTMENT_PROPOSED",
         "EVENT_TASK_CREATED",
         "USER_CREATED",
-        "TASK_UPDATED",
         "AUTH_LOGOUT",
         "AUTH_LOGIN_SUCCESS",
-        "AUTH_LOGIN_FAILED",
-        "EVENT_APPOINTMENT_ACCEPTED"
+        "AUTH_LOGIN_FAILED"
       ]
     },
     "TC-DB-PRIV": {

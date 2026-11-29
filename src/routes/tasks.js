@@ -201,7 +201,20 @@ export function createTasksRouter(pool) {
         }
 
         if (req.body?.status !== undefined) {
-          nextStatus = String(req.body.status);
+          const requestedStatus = String(req.body.status);
+          if (!isManager && requestedStatus !== cur.status) {
+            const allowedSelfService =
+              (cur.status === 'Assigned' && requestedStatus === 'Ongoing') ||
+              (cur.status === 'Ongoing' && (requestedStatus === 'Completed' || requestedStatus === 'Assigned'));
+            if (!allowedSelfService) {
+              throw new ApiError(
+                403,
+                'FORBIDDEN',
+                'Assignees may only transition assigned tasks between Assigned, Ongoing, and Completed.'
+              );
+            }
+          }
+          nextStatus = requestedStatus;
         }
         if (req.body?.progress !== undefined) {
           const p = Number(req.body.progress);

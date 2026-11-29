@@ -216,10 +216,10 @@ BEGIN
       IF creator_role <> 'Lead' THEN
         SELECT EXISTS (
           SELECT 1 FROM event_appointments
-          WHERE event_id = NEW.event_id AND user_id = NEW.created_by AND status = 'Accepted'
+          WHERE event_id = NEW.event_id AND user_id = NEW.created_by AND status = 'Accepted' AND role = 'Event Director'
         ) INTO has_appt;
         IF NOT has_appt THEN
-          RAISE EXCEPTION 'EVENT_TASK_GUARD: Creator lacks an Accepted Event appointment.' USING ERRCODE = 'P0001';
+          RAISE EXCEPTION 'EVENT_TASK_GUARD: Creator lacks an Accepted Event Director appointment.' USING ERRCODE = 'P0001';
         END IF;
       END IF;
     END IF;

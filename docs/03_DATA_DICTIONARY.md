@@ -99,4 +99,4 @@
 - **Partial Unique Index (`ux_event_one_open_director`)**: `UNIQUE (event_id) WHERE role = 'Event Director' AND status IN ('Proposed', 'Accepted')` pushes concurrency safety into PostgreSQL's storage engine, returning SQLSTATE `23505` (`409`) under parallel requests.
 - **Case-Insensitive Uniqueness**: `ux_departments_name_nocase` and `ux_users_email_nocase` prevent `'Technology'` vs `'technology'` or `'LEAD@DSC.TEST'` duplicates.
 - **Reporting Indexes**: `idx_tasks_dept_status_created` accelerates Detailed/Summary reports; `idx_tasks_status_deadline` accelerates Exception overdue scans.
-- **Triggers**: `trg_protect_last_admin` guarantees at least one active `Admin` remains; `trg_task_lifecycle_guard` enforces state-machine transitions and blocks `Admin`/`Adviser` or non-active Event task writes at commit time.
+- **Triggers**: `trg_protect_last_admin` guarantees at least one active `Admin` remains; `trg_task_lifecycle_guard` enforces state-machine transitions and blocks `Admin`/`Adviser`, non-active Event, or non-`Event Director` Event task inserts at commit time.

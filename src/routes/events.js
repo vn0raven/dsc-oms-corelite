@@ -65,12 +65,14 @@ export function createEventsRouter(pool) {
         ),
       ]);
 
-      const acceptedMine = apptsRes.rows.find((a) => a.userId === req.user.id && a.status === 'Accepted');
+      const acceptedDirector = apptsRes.rows.find(
+        (a) => a.userId === req.user.id && a.status === 'Accepted' && a.role === 'Event Director'
+      );
       const canManageEvent = req.user.role === 'Lead';
       const canCreateEventTask =
         !['Admin', 'Adviser'].includes(req.user.role) &&
         event.status === 'Active' &&
-        (canManageEvent || Boolean(acceptedMine));
+        (canManageEvent || Boolean(acceptedDirector));
 
       res.json({
         event: {
@@ -271,11 +273,11 @@ export function createEventsRouter(pool) {
       const task = await withTransaction(pool, async (client) => {
         if (!isLead) {
           const { rows: appts } = await client.query(
-            `SELECT 1 FROM event_appointments WHERE event_id = $1 AND user_id = $2 AND status = 'Accepted'`,
+            `SELECT 1 FROM event_appointments WHERE event_id = $1 AND user_id = $2 AND status = 'Accepted' AND role = 'Event Director'`,
             [req.params.id, req.user.id]
           );
           if (!appts.length) {
-            throw new ApiError(403, 'FORBIDDEN', 'An accepted Event appointment is required to create tasks for this Event.');
+            throw new ApiError(403, 'FORBIDDEN', 'An accepted Event Director appointment is required to create tasks for this Event.');
           }
         }
 
