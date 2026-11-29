@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DSC OMS Core-Lite · PostgreSQL DBMS</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="login-view" class="login-shell" hidden>
+    <div class="login-card">
+      <div class="brand-badge">DSC OMS · Core-Lite (PostgreSQL)</div>
+      <h1>Developer Student Community</h1>
+      <p class="muted">Role-governed Operations Management System backed by local PostgreSQL 18.</p>
+      <form id="login-form" class="stack">
+        <label class="field">
+          <span>Email</span>
+          <input type="email" name="email" required placeholder="lead@dsc.test" autocomplete="username" />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input type="password" name="password" required placeholder="Enter password" autocomplete="current-password" />
+        </label>
+        <p id="login-error" class="error-text" hidden></p>
+        <button type="submit" class="btn btn-primary">Sign In</button>
+      </form>
+      <div class="demo-accounts">
+        <span class="muted">Synthetic CS 213 Demo Accounts:</span>
+        <div class="demo-chips">
+          <button type="button" class="chip" data-fill="admin@dsc.test" data-pass="AdminPass#2026">Admin (Governance &amp; Reports)</button>
+          <button type="button" class="chip" data-fill="adviser@dsc.test" data-pass="AdviserPass#2026">Adviser (Read-Only)</button>
+          <button type="button" class="chip" data-fill="lead@dsc.test" data-pass="LeadPass#2026">Lead (Operations)</button>
+          <button type="button" class="chip" data-fill="exec@dsc.test" data-pass="ExecPass#2026">Executive</button>
+          <button type="button" class="chip" data-fill="member@dsc.test" data-pass="MemberPass#2026">Member (Event Director)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="app-view" class="app-shell" hidden>
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark">DSC</div>
+        <div>
+          <strong>DSC OMS</strong>
+          <small>Core-Lite · PostgreSQL</small>
+        </div>
+      </div>
+      <nav id="nav-links" class="nav-list"></nav>
+      <div class="sidebar-user">
+        <div id="user-name" class="user-name"></div>
+        <div id="user-meta" class="user-meta"></div>
+        <div id="readonly-pill" class="badge badge-warn" hidden>Read-Only Oversight</div>
+        <button type="button" id="logout-btn" class="btn btn-ghost btn-sm" style="margin-top:8px;width:100%;">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar">
+        <h2 id="page-title">Dashboard</h2>
+        <div class="topbar-actions">
+          <button type="button" id="theme-toggle" class="btn btn-ghost btn-sm">Light Theme</button>
+        </div>
+      </header>
+      <main id="page-content" class="page-content"></main>
+    </div>
+  </div>
+
+  <div id="modal-backdrop" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="modal-title">Details</h3>
+        <button type="button" id="modal-close" class="icon-btn" aria-label="Close">&times;</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

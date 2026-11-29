@@ -1,0 +1,16 @@
+{
+  "name": "dsc-oms-corelite",
+  "version": "1.0.0",
+  "description": "Lean CS 213 DBMS Operations Management System on Node.js + PostgreSQL",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node src/server.js",
+    "db:seed": "node scripts/seed.mjs",
+    "test": "node --test test/oms.test.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}

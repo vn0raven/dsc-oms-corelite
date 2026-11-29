@@ -1,0 +1,31 @@
+{
+  "executedAt": "2026-11-29T09:09:09Z",
+  "pageErrors": 0,
+  "checks": [
+    {
+      "step": "wrong_password_denied",
+      "error": "Invalid email or inactive account.",
+      "passed": true
+    },
+    {
+      "step": "admin_sod_reports_audit",
+      "badge": "Reconciled (7 Tasks)",
+      "passed": true
+    },
+    {
+      "step": "adviser_readonly_oversight",
+      "postStatus": 403,
+      "passed": true
+    },
+    {
+      "step": "lead_ops_and_safe_delete",
+      "reportsStatus": 403,
+      "passed": true
+    },
+    {
+      "step": "member_event_director_and_rbac",
+      "reportsStatus": 403,
+      "passed": true
+    }
+  ]
+}

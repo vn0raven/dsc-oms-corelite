@@ -1,0 +1,132 @@
+{
+  "executedAt": "2026-11-29T08:40:38.100Z",
+  "dbms": "PostgreSQL 18",
+  "schemaTables": 11,
+  "cases": {
+    "TC-03": {
+      "status": "PASS",
+      "wrongPassword": 401,
+      "unauth": 401,
+      "postLogout": 401
+    },
+    "TC-01": {
+      "status": "PASS",
+      "taskId": "task_e6d93bbe"
+    },
+    "TC-02": {
+      "status": "PASS",
+      "dupEmailStatus": 409,
+      "dupDeptStatus": 409,
+      "usersCount": 5
+    },
+    "TC-04": {
+      "status": "PASS",
+      "memberDenied": 403,
+      "leadDenied": 403,
+      "adminAllowed": 201
+    },
+    "TC-SEC-01": {
+      "status": "PASS",
+      "testClerkEmail": "test_clerk@dsc.test",
+      "createdByAdmin": 201
+    },
+    "TC-ADMIN-SOD": {
+      "status": "PASS",
+      "adminTaskCreate": 403,
+      "adminEventCreate": 403,
+      "adminTaskDelete": 403
+    },
+    "TC-ADVISER-RO": {
+      "status": "PASS",
+      "reportsRead": 200,
+      "auditRead": 200,
+      "writeBlocked": 403
+    },
+    "TC-05": {
+      "status": "PASS",
+      "httpStatus": 201,
+      "before": {
+        "tasks": 8,
+        "audit": 14
+      },
+      "after": {
+        "tasks": 9,
+        "audit": 15
+      }
+    },
+    "TC-06": {
+      "status": "PASS",
+      "httpStatus": 409,
+      "before": {
+        "tasks": 9,
+        "audit": 15
+      },
+      "after": {
+        "tasks": 9,
+        "audit": 15
+      }
+    },
+    "TC-07": {
+      "status": "PASS",
+      "concurrentStatuses": [
+        201,
+        409
+      ],
+      "openDirectorCountInDb": 1
+    },
+    "TC-08": {
+      "status": "PASS",
+      "octoberCount": 3,
+      "novemberCount": 5
+    },
+    "TC-09": {
+      "status": "PASS",
+      "totalTasks": 8,
+      "exclusions": {
+        "excludedArchivedTasks": 1,
+        "excludedDraftEvents": 1
+      }
+    },
+    "TC-10": {
+      "status": "PASS",
+      "asOfDate": "2026-11-25",
+      "overdueCount": 4,
+      "unassignedPriorityCount": 3
+    },
+    "TC-11": {
+      "status": "PASS",
+      "staleDimensionsSynced": false,
+      "reconciled": true,
+      "oltpNonArchivedTaskCount": 8,
+      "martTotalTaskCount": 8
+    },
+    "TC-DEL-01": {
+      "status": "PASS",
+      "taskDeleteGuard": 409,
+      "deptDeleteGuard": 409
+    },
+    "TC-12": {
+      "status": "PASS",
+      "verifiedActions": [
+        "DEPARTMENT_DELETED",
+        "DEPARTMENT_CREATED",
+        "TASK_DELETED",
+        "TASK_CREATED",
+        "DATAMART_REFRESHED",
+        "DEPARTMENT_UPDATED",
+        "EVENT_APPOINTMENT_PROPOSED",
+        "EVENT_TASK_CREATED",
+        "USER_CREATED",
+        "TASK_UPDATED",
+        "AUTH_LOGOUT",
+        "AUTH_LOGIN_SUCCESS",
+        "AUTH_LOGIN_FAILED",
+        "EVENT_APPOINTMENT_ACCEPTED"
+      ]
+    },
+    "TC-DB-PRIV": {
+      "status": "PASS",
+      "dscAppDropRejected": true
+    }
+  }
+}
