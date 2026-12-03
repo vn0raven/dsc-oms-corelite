@@ -1,0 +1,331 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage[margin=0.75in]{geometry}
+\usepackage{booktabs,longtable,array,graphicx}
+\renewcommand{\arraystretch}{1.15}
+\begin{document}
+\begin{titlepage}
+\centering
+\vspace*{0.25in}
+{\Large\bfseries DESIGN OF DSC OMS CORE-LITE: A NORMALIZED POSTGRESQL SYSTEM FOR STUDENT ORGANIZATIONS\par}
+\vspace{0.35in}
+\includegraphics[width=1.65in]{../assets/usep_seal.png}\par
+\vspace{0.35in}
+{\large A Research Paper Presented to the Faculty of the\\
+\textbf{COLLEGE OF INFORMATION AND COMPUTING}\\
+University of Southeastern Philippines Davao City\par}
+\vspace{0.25in}
+\rule{3.4in}{0.8pt}\par
+\vspace{0.25in}
+{\large In Partial Fulfillment of the Requirement for the Subject\\
+\textbf{CS 213 – Database Management System}\\
+Bachelor of Science in Computer Science\\
+Major in Data Science\par}
+\vspace{0.25in}
+\rule{3.4in}{0.8pt}\par
+\vspace{0.25in}
+{\large \textbf{Vhon Raven Dingal}\\[4pt] December 2026\par}
+\end{titlepage}
+\section*{CS 213 – Database Management System (SA 3)}
+\section*{DSC Operations Management System Core-Lite — Project Documentation}
+\textbf{Course:} CS 213 – Database Management System \textbf{Assessment:} SA 3 – Database Application Project \textbf{Prepared for:} Prof. Ivy Kim D. Machica \textbf{Project Folder:} \texttt{dsc-oms-corelite/} \textbf{Database Platform:} PostgreSQL 18 (11-Table Schema: \texttt{sql/schema.sql}) \textbf{Date:} November 29, 2026
+
+\subsection*{1. Problem Statement, Scope \& Intended Users}
+\subsubsection*{1.1 What DSC OMS Core-Lite Does}
+\textbf{DSC OMS Core-Lite} is a three-tier client–server web database application built for the \textbf{Developer Student Community (DSC)} on \textbf{Node.js (Express) + PostgreSQL 18}. It replaces fragmented spreadsheet trackers with a single normalized relational database covering \textbf{Departments}, \textbf{User Accounts \& Sessions}, \textbf{Events}, \textbf{Temporary Consent-Based Event Appointments}, \textbf{Tasks}, an \textbf{Immutable Audit Log}, and a \textbf{Star-Schema Operations Data Mart}.
+
+\subsubsection*{1.2 Problem Solved}
+\begin{itemize}
+\item \textbf{Manual Spreadsheet Process:} Task lists, officer rosters, and event staffing were tracked in separate sheets without role boundaries, multi-table atomicity, or reconciled reporting.
+\item \textbf{DBMS Guarantees Added:}
+\item \textbf{Strict Separation of Duties:} Governance (\texttt{Admin}), Read-Only Oversight (\texttt{Adviser}), and Daily Operations (\texttt{Lead}, \texttt{Executive}, \texttt{Member}) cannot cross into each other's privileges.
+\item \textbf{Atomic Transactions \& Concurrency Locks:} Event task creation commits or rolls back atomically; a native PostgreSQL partial unique index prevents simultaneous competing Event Directors.
+\item \textbf{Reconciled Reporting \& Data Mart:} Provides Detailed, Grouped Summary (excluding \texttt{Archived} tasks \& \texttt{Draft} events), and Exception Reports plus an atomic Star Schema Data Mart.
+\end{itemize}
+\subsubsection*{1.3 System Scope}
+\begin{itemize}
+\item \textbf{What the System WILL Do:}
+\item Authenticate active users with \textbf{PBKDF2-SHA256} (\texttt{100,000} iterations) and SHA-256 \texttt{HttpOnly} session cookies (\texttt{auth\_sessions}).
+\item Enforce \textbf{Strict 5-Role Separation of Duties} on the Express server, in PostgreSQL triggers, and via a least-privilege DB role (\texttt{dsc\_app}).
+\item Support full CRUD (\texttt{Create}, \texttt{Read}, \texttt{Update}, \texttt{Archive/Deactivate}, and \texttt{Safe Permanent Delete} with \texttt{409} referential-integrity protection).
+\item Run one complete end-to-end workflow: \textbf{Accept Event Appointment → Create Unassigned Event Task → Track/Complete/Archive → Refresh \& Reconcile Data Mart → Inspect Audit Log}.
+\item \textbf{What the System WILL NOT Do:}
+\item The browser \textbf{never} connects directly to PostgreSQL or receives database credentials (\texttt{.env} holds credentials outside source files).
+\item \texttt{Admin} and \texttt{Adviser} \textbf{never} create or modify operational Events or Tasks.
+\item Temporary Event roles (\texttt{Event Director}, \texttt{Event Staff}) \textbf{never} grant permanent admin, department, or reporting rights.
+\end{itemize}
+\subsection*{2. Functional \& DBMS Requirements (\texttt{Core} vs. \texttt{Enhancement})}
+\begin{longtable}{p{0.23\textwidth} p{0.23\textwidth} p{0.23\textwidth} p{0.23\textwidth}}
+\toprule
+\textbf{ID} & \textbf{Category} & \textbf{Classification} & \textbf{Requirement Statement} \\
+\midrule
+\endhead
+\texttt{FR-01} & Operations & \textbf{Core} & Authorized operational roles (\texttt{Lead}, \texttt{Executive}) shall create, view, search, update, archive/restore, and safely delete eligible unused \texttt{Created} tasks; \texttt{Admin} shall manage Departments (\texttt{Create}/\texttt{Rename}/\texttt{Deactivate}/\texttt{Safe Delete}). \\
+\texttt{FR-02} & Integrity & \textbf{Core} & PostgreSQL \texttt{UNIQUE} indexes shall reject case-insensitive duplicate department names and user emails (\texttt{409 Conflict}). \\
+\texttt{FR-03} & Governance & \textbf{Core} & \texttt{Lead} shall manage Events (\texttt{Draft}, \texttt{Active}, \texttt{Completed}, \texttt{Cancelled}) and propose temporary appointments (\texttt{Proposed} → \texttt{Accepted}/\texttt{Declined}/\texttt{Ended}). \\
+\texttt{FR-04} & Delegation & \textbf{Enhancement} & An \texttt{Active} Member/Executive holding an \texttt{Accepted} Event appointment on an \texttt{Active} Event may create unassigned Event tasks without gaining permanent admin rights. \\
+\texttt{SEC-01} & Security & \textbf{Enhancement} & Users authenticate via PBKDF2-SHA256 hashes and revocable \texttt{HttpOnly} sessions (\texttt{401} immediately on logout/deactivation). \\
+\texttt{SEC-02} & Security & \textbf{Core} & Strict Separation of Duties: \texttt{Admin} manages governance/reports and is denied (\texttt{403}) operational Event/Task writes; \texttt{Lead}/\texttt{Executive}/\texttt{Member} are denied (\texttt{403}) Admin/Reports; \texttt{Adviser} is read-only (\texttt{403} on all writes). \\
+\texttt{SEC-03} & Security & \textbf{Core} & All SQL queries use \texttt{\$1..\$n} parameterization; app connects as least-privilege \texttt{dsc\_app} (cannot \texttt{DROP TABLE}); DB passwords reside strictly in gitignored \texttt{.env}. \\
+\texttt{SEC-04} & Auditing & \textbf{Core} & Security and data mutations are recorded in \texttt{activity\_log} with actor ID, name, role, timestamp, target, and \texttt{JSONB details}. \\
+\texttt{TRX-01} & Transactions & \textbf{Enhancement} & Multi-table writes (task creation + audit log, Data Mart refresh) execute inside explicit \texttt{BEGIN}/\texttt{COMMIT}/\texttt{ROLLBACK} transactions; trigger failures roll back all changes (\texttt{0} orphan rows). \\
+\texttt{TRX-02} & Concurrency & \textbf{Core} & Simultaneous proposals for \texttt{Event Director} on the same Event allow only \texttt{1} commit (\texttt{201}) and reject the conflict (\texttt{409}) via \texttt{ux\_event\_one\_open\_director}. \\
+\texttt{RPT-01} & Reporting & \textbf{Enhancement} & \texttt{Admin} and \texttt{Adviser} can generate Detailed Task Records filtered by date range, department, and status (excluding \texttt{Archived} by default). \\
+\texttt{RPT-02} & Reporting & \textbf{Enhancement} & \texttt{Admin} and \texttt{Adviser} can generate a Grouped Summary by department excluding \texttt{Archived} tasks and \texttt{Draft} events with explicit exclusion counts. \\
+\texttt{RPT-03} & Reporting & \textbf{Enhancement} & \texttt{Admin} and \texttt{Adviser} can generate an Exception Report for a cutoff date flagging overdue incomplete tasks and unassigned \texttt{High}/\texttt{Critical} tasks. \\
+\texttt{ADV-01} & Data Mart & \textbf{Enhancement} & \texttt{Admin} runs an atomic ETL refresh into \texttt{dm\_dim\_month}, \texttt{dm\_dim\_department}, \texttt{dm\_fact\_department\_monthly\_tasks}, and \texttt{dm\_etl\_runs}, reconciling totals (\texttt{Mart == OLTP Non-Archived}) and flagging department dimension drift (\texttt{dimensionsSynced}). \\
+\bottomrule
+\end{longtable}
+\subsection*{3. Core Business Rules}
+\begin{enumerate}
+\item \textbf{Account \& Session Rules:} Only \texttt{Active} accounts hold valid sessions; deactivating a user atomically stamps \texttt{revoked\_at} on \texttt{auth\_sessions}.
+\item \textbf{Department Rule by Role:} \texttt{CHECK (role IN ('Admin', 'Adviser') OR department\_id IS NOT NULL)} ensures all student officers/members belong to an accountable department while org-wide \texttt{Admin}/\texttt{Adviser} stay independent.
+\item \textbf{Referential Protection \& Safe Delete:} Departments and Tasks with active/historical dependencies cannot be hard-deleted (\texttt{ON DELETE RESTRICT} + pre-delete checks returning \texttt{409 *\_DELETE\_NOT\_SAFE}); only unused departments and unstarted \texttt{Created} tasks support permanent \texttt{DELETE}.
+\item \textbf{PostgreSQL Trigger Guards:}
+\item \texttt{trg\_protect\_last\_admin}: blocks demoting, deactivating, or deleting the last active \texttt{Admin}.
+\item \texttt{trg\_task\_lifecycle\_guard}: blocks \texttt{Admin}/\texttt{Adviser} from inserting tasks at DB level, requires \texttt{Active} event + \texttt{Accepted} appointment (or \texttt{Lead}) for Event tasks, and enforces valid status transitions.
+\end{enumerate}
+\subsection*{4. Strict 5-Role Permission Matrix (Page 4 Separation of Duties)}
+\begin{longtable}{p{0.153\textwidth} p{0.153\textwidth} p{0.153\textwidth} p{0.153\textwidth} p{0.153\textwidth} p{0.153\textwidth}}
+\toprule
+\textbf{System Function} & \textbf{\texttt{Admin}} & \textbf{\texttt{Adviser}} & \textbf{\texttt{Lead}} & \textbf{\texttt{Executive}} & \textbf{\texttt{Member}} \\
+\midrule
+\endhead
+Sign In / Sign Out \& View Directory & Allowed & Allowed & Allowed & Allowed & Allowed \\
+\textbf{Manage Departments} \emph{(Create / Rename / Deactivate / Safe Delete)} & \textbf{Allowed} & Denied (\texttt{403}) & Denied (\texttt{403}) & Denied (\texttt{403}) & Denied (\texttt{403}) \\
+\textbf{Manage User Accounts} \emph{(Create / Role / Status)} & \textbf{Allowed} & Denied (\texttt{403}) & Denied (\texttt{403}) & Denied (\texttt{403}) & Denied (\texttt{403}) \\
+\textbf{Manage Events \& Propose Appointments} & Denied (\texttt{403}) & Denied (\texttt{403}) & \textbf{Allowed} & Denied (\texttt{403}) & Denied (\texttt{403}) \\
+\textbf{Accept / Decline Own Appointment} & Denied (\texttt{403}) & Denied (\texttt{403}) & \textbf{Allowed} & \textbf{Allowed} & \textbf{Allowed} \\
+\textbf{Create / Edit / Assign / Archive Tasks} & Denied (\texttt{403}) & Denied (\texttt{403}) & \textbf{Allowed} & Own Dept & Assigned progress + Accepted Event Dir. task create \\
+\textbf{Safe Permanent Delete (`Created` Task)} & Denied (\texttt{403}) & Denied (\texttt{403}) & \textbf{Allowed} & Denied (\texttt{403}) & Denied (\texttt{403}) \\
+\textbf{View Reports \& Audit Log} & \textbf{Allowed} & \textbf{Allowed} & Denied (\texttt{403}) & Denied (\texttt{403}) & Denied (\texttt{403}) \\
+\textbf{Refresh Data Mart (ETL)} & \textbf{Allowed} & Denied (\texttt{403}) & Denied (\texttt{403}) & Denied (\texttt{403}) & Denied (\texttt{403}) \\
+\bottomrule
+\end{longtable}
+\subsection*{5. Three-Tier Client–Server Architecture \& Request Walkthrough}
+\begin{center}\textbf{Figure 1.1 — Three-Tier Client-Server Architecture (Browser, Express Server, PostgreSQL 18)} (rendered in PDF/DOCX)\end{center}
+\subsubsection*{Request-to-Result Walkthrough (\texttt{POST /api/events/:id/tasks})}
+\begin{enumerate}
+\item \textbf{Browser:} Accepted Event Director (\texttt{member@dsc.test}) submits the \textbf{New Event Task} form on \emph{Demo Git \& SQL Workshop}.
+\item \textbf{Auth Middleware:} Express extracts \texttt{dsc\_oms\_lite\_session}, hashes it with SHA-256, and verifies an active row in \texttt{auth\_sessions} joined with \texttt{users.status = 'Active'}.
+\item \textbf{SoD \& Appointment Check:} Express rejects \texttt{Admin} and \texttt{Adviser} (\texttt{403}), confirms the task payload leaves \texttt{assigneeId} unset, and checks \texttt{event\_appointments} (\texttt{status = 'Accepted'}).
+\item \textbf{PostgreSQL Transaction (`BEGIN` → `COMMIT`):} Inserts into \texttt{tasks} (firing \texttt{trg\_task\_lifecycle\_guard} to verify \texttt{Active} event \& creator authority at DB level) and inserts \texttt{EVENT\_TASK\_CREATED} into \texttt{activity\_log}. On any error, \texttt{ROLLBACK} leaves \texttt{0} partial rows.
+\item \textbf{Response:} Returns \texttt{201 Created} with the saved task JSON.
+\end{enumerate}
+\newpage
+\section*{CS 213 – Three Levels of Database Design (Crow's Foot ERDs \& 3NF)}
+Following CS 213 design methodology, \textbf{DSC OMS Core-Lite} is modeled across three separate levels using \textbf{Crow's Foot notation} (\texttt{erDiagram}), covering all \textbf{11 tables} in \texttt{sql/schema.sql}.
+
+\subsection*{1. Level 1 — Conceptual Crow's Foot ERD}
+\emph{Focus: Core business entities and real-world cardinalities (no SQL types, FKs, or indexes).}
+
+\begin{center}\textbf{Figure 2.1 — Level 1: Conceptual Crow's Foot ERD} (rendered in PDF/DOCX)\end{center}
+\subsection*{2. Level 2 — Logical Crow's Foot ERD \& 3NF Normalization}
+\emph{Focus: Primary keys, foreign keys, associative entity (`EVENT\_APPOINTMENT`), and normalization through 3NF.}
+
+\begin{center}\textbf{Figure 2.2 — Level 2: Logical Crow's Foot ERD (Normalized through 3NF)} (rendered in PDF/DOCX)\end{center}
+\subsubsection*{Normalization Proof (1NF → 2NF → 3NF)}
+\begin{itemize}
+\item \textbf{1NF:} Every column holds a single atomic scalar value; many-to-many user-to-event staffing is resolved via \texttt{event\_appointments}.
+\item \textbf{2NF:} Every table uses either a single-column surrogate PK (\texttt{id}, \texttt{token\_hash}) or a full composite PK \texttt{dm\_fact\_department\_monthly\_tasks(month\_key, department\_key)} where every measure depends on the full key.
+\item \textbf{3NF:} Operational tables store only foreign keys (\texttt{department\_id}, \texttt{event\_id}, \texttt{assignee\_id})—never duplicated names or derived totals.
+\item \textbf{Two Documented Deliberate Exceptions to 3NF:}
+\item \texttt{activity\_log.actor\_name} \& \texttt{actor\_role}: Snapshotted at write time so historical audit records remain accurate even if a user changes role or name later.
+\item \texttt{dm\_dim\_department.department\_name} \& \texttt{dm\_fact\_department\_monthly\_tasks}: Intentional OLAP Star Schema denormalization for fast monthly/quarterly analytical slicing, reconciled against live OLTP \texttt{tasks} via \texttt{dm\_etl\_runs}.
+\end{itemize}
+\subsection*{3. Level 3 — Physical Crow's Foot ERD (PostgreSQL 18)}
+\emph{Matches `sql/schema.sql` 1:1 with exact PostgreSQL types, constraints, and indexes.}
+
+\subsubsection*{Physical ERD Notation Legend}
+\begin{itemize}
+\item \textbf{Keys \& Uniqueness:} \texttt{PK} = Primary Key, \texttt{FK} = Foreign Key, \texttt{UK} = Unique Key / Case-Insensitive Unique Index (\texttt{ux\_*\_nocase})
+\item \textbf{Nullability \& Domains:} \texttt{NOT NULL} = Required field, \texttt{nullable} = Optional (\texttt{NULL} allowed), \texttt{DEFAULT} = Default value, \texttt{CHECK} = Domain/Range constraint
+\item \textbf{Referential Actions:} \texttt{ON DELETE RESTRICT} = Blocks parent delete when referenced, \texttt{ON DELETE CASCADE} = Deletes child rows (\texttt{auth\_sessions}, \texttt{event\_appointments}), \texttt{ON DELETE SET NULL} = Preserves \texttt{activity\_log} history
+\item \textbf{PostgreSQL Types:} \texttt{TEXT}, \texttt{INTEGER}, \texttt{NUMERIC(5,2)}, \texttt{BOOLEAN}, \texttt{DATE}, \texttt{TIMESTAMPTZ} (timezone-aware UTC timestamp), \texttt{JSONB} (structured audit metadata)
+\end{itemize}
+\begin{center}\textbf{Figure 2.3 — Level 3: Physical Crow's Foot ERD (PostgreSQL 18)} (rendered in PDF/DOCX)\end{center}
+\newpage
+\section*{CS 213 – Complete Data Dictionary \& Design Rationale}
+\textbf{DBMS:} PostgreSQL 18 (\texttt{sql/schema.sql}, least-privilege runtime role \texttt{dsc\_app})
+
+\subsection*{1. Operational Tables (OLTP — 7 Tables)}
+\subsubsection*{\texttt{departments}}
+\begin{longtable}{p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth}}
+\toprule
+\textbf{Column} & \textbf{Meaning} & \textbf{Type} & \textbf{Key / Constraint} & \textbf{Valid Values} \\
+\midrule
+\endhead
+\texttt{id} & Department ID & \texttt{TEXT} & \texttt{PRIMARY KEY} & e.g., \texttt{dept\_tech} \\
+\texttt{name} & Department name & \texttt{TEXT} & \texttt{NOT NULL}, \texttt{ux\_departments\_name\_nocase} & Unique case-insensitive (\texttt{2–100} chars) \\
+\texttt{status} & Availability & \texttt{TEXT} & \texttt{NOT NULL DEFAULT 'Active'}, \texttt{CHECK} & \texttt{'Active'}, \texttt{'Inactive'} \\
+\texttt{created\_at} & Creation timestamp & \texttt{TIMESTAMPTZ} & \texttt{NOT NULL DEFAULT NOW()} & UTC timestamp \\
+\bottomrule
+\end{longtable}
+\subsubsection*{\texttt{users}}
+\begin{longtable}{p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth}}
+\toprule
+\textbf{Column} & \textbf{Meaning} & \textbf{Type} & \textbf{Key / Constraint} & \textbf{Valid Values} \\
+\midrule
+\endhead
+\texttt{id} & User ID & \texttt{TEXT} & \texttt{PRIMARY KEY} & e.g., \texttt{usr\_admin} \\
+\texttt{name} & Display name & \texttt{TEXT} & \texttt{NOT NULL} & Free text (\texttt{2+} chars) \\
+\texttt{email} & Login email & \texttt{TEXT} & \texttt{NOT NULL}, \texttt{ux\_users\_email\_nocase} & Unique case-insensitive email \\
+\texttt{department\_id} & Accountable dept & \texttt{TEXT} & \texttt{FK -> departments(id) ON UPDATE CASCADE ON DELETE RESTRICT}, \texttt{chk\_user\_department\_by\_role} & \texttt{NULL} for \texttt{Admin}/\texttt{Adviser}; required otherwise \\
+\texttt{role} & System role & \texttt{TEXT} & \texttt{NOT NULL CHECK} & \texttt{'Admin'}, \texttt{'Adviser'}, \texttt{'Lead'}, \texttt{'Executive'}, \texttt{'Member'} \\
+\texttt{status} & Account status & \texttt{TEXT} & \texttt{NOT NULL DEFAULT 'Active'}, \texttt{CHECK} & \texttt{'Active'}, \texttt{'Inactive'} \\
+\texttt{password\_hash} & Derived digest & \texttt{TEXT} & \texttt{NOT NULL} & PBKDF2-SHA256 hex \\
+\texttt{password\_salt} & Per-user salt & \texttt{TEXT} & \texttt{NOT NULL} & 16-byte random hex \\
+\texttt{iterations} & Work factor & \texttt{INTEGER} & \texttt{NOT NULL DEFAULT 100000 CHECK >= 100000} & \texttt{>= 100000} \\
+\texttt{created\_at}, \texttt{updated\_at} & Audit timestamps & \texttt{TIMESTAMPTZ} & \texttt{NOT NULL DEFAULT NOW()} & UTC timestamp \\
+\bottomrule
+\end{longtable}
+\subsubsection*{\texttt{auth\_sessions}}
+\begin{longtable}{p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth}}
+\toprule
+\textbf{Column} & \textbf{Meaning} & \textbf{Type} & \textbf{Key / Constraint} & \textbf{Valid Values} \\
+\midrule
+\endhead
+\texttt{token\_hash} & SHA-256 session token & \texttt{TEXT} & \texttt{PRIMARY KEY} & 64-char hex \\
+\texttt{user\_id} & Session owner & \texttt{TEXT} & \texttt{NOT NULL FK -> users(id) ON DELETE CASCADE} & Active user ID \\
+\texttt{created\_at}, \texttt{expires\_at} & Session window & \texttt{TIMESTAMPTZ} & \texttt{NOT NULL} & \texttt{expires\_at = +24h} \\
+\texttt{revoked\_at} & Revocation time & \texttt{TIMESTAMPTZ} & Nullable & \texttt{NULL} (active) or logout/deactivation time \\
+\bottomrule
+\end{longtable}
+\subsubsection*{\texttt{events}}
+\begin{longtable}{p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth}}
+\toprule
+\textbf{Column} & \textbf{Meaning} & \textbf{Type} & \textbf{Key / Constraint} & \textbf{Valid Values} \\
+\midrule
+\endhead
+\texttt{id} & Event ID & \texttt{TEXT} & \texttt{PRIMARY KEY} & e.g., \texttt{evt\_git\_workshop} \\
+\texttt{name}, \texttt{description} & Event details & \texttt{TEXT} & \texttt{name NOT NULL} & Text \\
+\texttt{status} & Lifecycle stage & \texttt{TEXT} & \texttt{NOT NULL DEFAULT 'Draft' CHECK} & \texttt{'Draft'}, \texttt{'Active'}, \texttt{'Completed'}, \texttt{'Cancelled'} \\
+\texttt{starts\_at}, \texttt{ends\_at} & Schedule bounds & \texttt{TIMESTAMPTZ} & \texttt{chk\_event\_dates (ends\_at >= starts\_at)} & Nullable UTC timestamps \\
+\texttt{created\_by} & Creating Lead & \texttt{TEXT} & \texttt{NOT NULL FK -> users(id) ON DELETE RESTRICT} & User ID \\
+\texttt{created\_at}, \texttt{updated\_at} & Audit timestamps & \texttt{TIMESTAMPTZ} & \texttt{NOT NULL DEFAULT NOW()} & UTC timestamp \\
+\bottomrule
+\end{longtable}
+\subsubsection*{\texttt{event\_appointments}}
+\begin{longtable}{p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth}}
+\toprule
+\textbf{Column} & \textbf{Meaning} & \textbf{Type} & \textbf{Key / Constraint} & \textbf{Valid Values} \\
+\midrule
+\endhead
+\texttt{id} & Appointment ID & \texttt{TEXT} & \texttt{PRIMARY KEY} & e.g., \texttt{appt\_git\_dir} \\
+\texttt{event\_id} & Target Event & \texttt{TEXT} & \texttt{NOT NULL FK -> events(id) ON DELETE CASCADE} & Event ID \\
+\texttt{user\_id} & Appointed member & \texttt{TEXT} & \texttt{NOT NULL FK -> users(id) ON DELETE RESTRICT} & Operational user ID \\
+\texttt{role} & Temporary role & \texttt{TEXT} & \texttt{NOT NULL CHECK} & \texttt{'Event Director'}, \texttt{'Event Staff'} \\
+\texttt{status} & Consent status & \texttt{TEXT} & \texttt{NOT NULL DEFAULT 'Proposed' CHECK} & \texttt{'Proposed'}, \texttt{'Accepted'}, \texttt{'Declined'}, \texttt{'Ended'} \\
+\texttt{proposed\_by} & Proposing Lead & \texttt{TEXT} & \texttt{NOT NULL FK -> users(id) ON DELETE RESTRICT} & User ID \\
+\texttt{proposed\_at}, \texttt{responded\_at}, \texttt{ended\_at} & Timeline & \texttt{TIMESTAMPTZ} & \texttt{proposed\_at NOT NULL} & UTC timestamp \\
+\bottomrule
+\end{longtable}
+\subsubsection*{\texttt{tasks}}
+\begin{longtable}{p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth}}
+\toprule
+\textbf{Column} & \textbf{Meaning} & \textbf{Type} & \textbf{Key / Constraint} & \textbf{Valid Values} \\
+\midrule
+\endhead
+\texttt{id} & Task ID & \texttt{TEXT} & \texttt{PRIMARY KEY} & e.g., \texttt{task\_101} \\
+\texttt{title}, \texttt{description} & Task work content & \texttt{TEXT} & \texttt{title NOT NULL} & Text \\
+\texttt{department\_id} & Accountable dept & \texttt{TEXT} & \texttt{NOT NULL FK -> departments(id) ON DELETE RESTRICT} & Department ID \\
+\texttt{event\_id} & Optional Event link & \texttt{TEXT} & \texttt{FK -> events(id) ON DELETE RESTRICT} & \texttt{NULL} or Event ID \\
+\texttt{assignee\_id} & Optional assignee & \texttt{TEXT} & \texttt{FK -> users(id) ON DELETE RESTRICT} & \texttt{NULL} or active operational user \\
+\texttt{created\_by} & Task creator & \texttt{TEXT} & \texttt{NOT NULL FK -> users(id) ON DELETE RESTRICT} & Operational user ID \\
+\texttt{priority} & Urgency & \texttt{TEXT} & \texttt{NOT NULL DEFAULT 'Medium' CHECK} & \texttt{'Low'}, \texttt{'Medium'}, \texttt{'High'}, \texttt{'Critical'} \\
+\texttt{status} & Workflow stage & \texttt{TEXT} & \texttt{NOT NULL DEFAULT 'Created' CHECK} & \texttt{'Created'}, \texttt{'Assigned'}, \texttt{'Ongoing'}, \texttt{'Completed'}, \texttt{'Archived'} \\
+\texttt{progress} & Completion \% & \texttt{INTEGER} & \texttt{NOT NULL DEFAULT 0 CHECK (0..100)} & \texttt{0}–\texttt{100} \\
+\texttt{deadline} & Due date & \texttt{DATE} & Nullable & \texttt{YYYY-MM-DD} \\
+\texttt{completed\_at}, \texttt{archived\_at}, \texttt{created\_at}, \texttt{updated\_at} & Lifecycle timestamps & \texttt{TIMESTAMPTZ} & \texttt{created\_at}, \texttt{updated\_at NOT NULL} & UTC timestamp \\
+\bottomrule
+\end{longtable}
+\subsubsection*{\texttt{activity\_log}}
+\begin{longtable}{p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth} p{0.184\textwidth}}
+\toprule
+\textbf{Column} & \textbf{Meaning} & \textbf{Type} & \textbf{Key / Constraint} & \textbf{Valid Values} \\
+\midrule
+\endhead
+\texttt{id} & Audit entry ID & \texttt{TEXT} & \texttt{PRIMARY KEY} & \texttt{act\_<uuid>} \\
+\texttt{occurred\_at} & Event timestamp & \texttt{TIMESTAMPTZ} & \texttt{NOT NULL DEFAULT NOW()} & UTC timestamp \\
+\texttt{actor\_user\_id} & Acting user FK & \texttt{TEXT} & \texttt{FK -> users(id) ON DELETE SET NULL} & User ID or \texttt{NULL} \\
+\texttt{actor\_name}, \texttt{actor\_role} & Actor snapshot & \texttt{TEXT} & \texttt{NOT NULL} & Preserves history \\
+\texttt{action} & Action code & \texttt{TEXT} & \texttt{NOT NULL} & e.g., \texttt{EVENT\_TASK\_CREATED}, \texttt{TASK\_DELETED} \\
+\texttt{reference\_type}, \texttt{reference\_id} & Affected target & \texttt{TEXT} & \texttt{NOT NULL} & e.g., \texttt{TASK}, \texttt{DEPARTMENT}, \texttt{DATAMART} \\
+\texttt{details} & Structured metadata & \texttt{JSONB} & Nullable & JSON object \\
+\bottomrule
+\end{longtable}
+\subsection*{2. Operations Data Mart (Star Schema — 4 Tables)}
+\begin{itemize}
+\item \textbf{`dm\_dim\_month`}: \texttt{month\_key (PK)}, \texttt{year}, \texttt{month (1..12)}, \texttt{quarter (1..4)}, \texttt{label}.
+\item \textbf{`dm\_dim\_department`}: \texttt{department\_key (PK, FK -> departments.id ON UPDATE CASCADE ON DELETE RESTRICT)}, \texttt{department\_name}, \texttt{status}.
+\item \textbf{`dm\_fact\_department\_monthly\_tasks`}: \texttt{PRIMARY KEY (month\_key, department\_key)}, \texttt{open\_count}, \texttt{completed\_count}, \texttt{overdue\_count}, \texttt{avg\_progress NUMERIC(5,2)}, \texttt{loaded\_at}.
+\item \textbf{`dm\_etl\_runs`}: \texttt{id (PK)}, \texttt{started\_at}, \texttt{completed\_at}, \texttt{triggered\_by (FK -> users.id)}, \texttt{source\_task\_count}, \texttt{mart\_task\_count}, \texttt{reconciled BOOLEAN}.
+\end{itemize}
+\subsection*{3. Indexes \& PL/pgSQL Trigger Design Rationale}
+\begin{itemize}
+\item \textbf{Partial Unique Index (`ux\_event\_one\_open\_director`)}: \texttt{UNIQUE (event\_id) WHERE role = 'Event Director' AND status IN ('Proposed', 'Accepted')} pushes concurrency safety into PostgreSQL's storage engine, returning SQLSTATE \texttt{23505} (\texttt{409}) under parallel requests.
+\item \textbf{Case-Insensitive Uniqueness}: \texttt{ux\_departments\_name\_nocase} and \texttt{ux\_users\_email\_nocase} prevent \texttt{'Technology'} vs \texttt{'technology'} or \texttt{'LEAD@DSC.TEST'} duplicates.
+\item \textbf{Reporting Indexes}: \texttt{idx\_tasks\_dept\_status\_created} accelerates Detailed/Summary reports; \texttt{idx\_tasks\_status\_deadline} accelerates Exception overdue scans.
+\item \textbf{Triggers}: \texttt{trg\_protect\_last\_admin} guarantees at least one active \texttt{Admin} remains; \texttt{trg\_task\_lifecycle\_guard} enforces state-machine transitions and blocks \texttt{Admin}/\texttt{Adviser}, non-active Event, or non-\texttt{Event Director} Event task inserts at commit time.
+\end{itemize}
+\newpage
+\section*{CS 213 – Test Plan \& Executed Test Report}
+\subsection*{1. Test Plan Overview}
+\begin{itemize}
+\item \textbf{System Under Test:} DSC OMS Core-Lite (\texttt{dsc-oms-corelite/})
+\item \textbf{Application Version:} \texttt{v1.0.0}
+\item \textbf{DBMS:} PostgreSQL 18 (11 tables, least-privilege runtime role \texttt{dsc\_app})
+\item \textbf{Database Setup \& Reset Procedure:} Run \texttt{powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pg-local.ps1 -Reset} (re-initializes \texttt{.pgdata/}, applies \texttt{sql/schema.sql} and \texttt{sql/db\_roles.sql}, and executes \texttt{node scripts/seed.mjs}).
+\item \textbf{Automated Suites:} \texttt{node --test test/oms.test.mjs} (\texttt{18/18} API \& DB cases) and \texttt{python test/browser\_e2e.py} (live Playwright UI verification).
+\item \textbf{Test Data Summary (Synthetic Only):} \texttt{5} DSC departments (\texttt{Finance}, \texttt{Operations}, \texttt{Creatives}, \texttt{Technology}, \texttt{AWS SBG}), \texttt{5} accounts (\texttt{admin@dsc.test}, \texttt{adviser@dsc.test}, \texttt{lead@dsc.test}, \texttt{exec@dsc.test}, \texttt{member@dsc.test}), \texttt{3} events (\texttt{2} Active, \texttt{1} Draft), and \texttt{8} seeded tasks across October–November 2026 (\texttt{7} non-archived + \texttt{1} archived).
+\item \textbf{Person Responsible:} CS 213 Project Team
+\item \textbf{Executed At:} \texttt{2026-11-29T16:07:27.079Z} (cs213\_results.json) and \texttt{2026-11-29T16:10:11Z} (browser\_e2e\_results.json: \texttt{5/5} live browser flows PASS, \texttt{0} page errors).
+\end{itemize}
+\subsection*{2. Executed Test Cases (\texttt{18 / 18} PASS)}
+\begin{longtable}{p{0.115\textwidth} p{0.115\textwidth} p{0.115\textwidth} p{0.115\textwidth} p{0.115\textwidth} p{0.115\textwidth} p{0.115\textwidth} p{0.115\textwidth}}
+\toprule
+\textbf{Test ID} & \textbf{Req ID} & \textbf{Preconditions} & \textbf{Steps \& Inputs} & \textbf{Expected Result} & \textbf{Actual Result \& Database State} & \textbf{Status} & \textbf{Evidence} \\
+\midrule
+\endhead
+\textbf{TC-01} & \texttt{FR-01} & Seeded DB; signed in as \texttt{Lead} (\texttt{lead@dsc.test}). & Create task \texttt{"CS213 Core Task"} (\texttt{dept\_tech}, \texttt{High}), update description to \texttt{"Updated core description"}, reload \texttt{GET /api/tasks/:id}. & Task saves (\texttt{201}), updates (\texttt{200}), and persists updated text on reload (\texttt{200}). & Created \texttt{task\_04930ac6} (\texttt{201}), updated (\texttt{200}), retrieved \texttt{"Updated core description"} (\texttt{200}). & \textbf{PASS} & \texttt{cs213\_results.json} \\
+\textbf{TC-02} & \texttt{FR-02} & Seeded \texttt{users} (\texttt{5} rows) and \texttt{departments} (\texttt{Technology}). & As \texttt{Admin}, \texttt{POST /api/users} with \texttt{'LEAD@DSC.TEST'} and \texttt{POST /api/departments} with \texttt{'technology'}. & Both rejected (\texttt{409}); \texttt{users} row count stays \texttt{5}. & Both returned \texttt{409}; \texttt{users} count remained \texttt{5}. & \textbf{PASS} & \texttt{cs213\_results.json} \\
+\textbf{TC-03} & \texttt{SEC-01} & Active seeded accounts; no session cookie. & 1. Login with \texttt{'WrongPassword!'}. 2. Call \texttt{GET /api/tasks} unauth. 3. Login as \texttt{Executive}, logout, then call \texttt{GET /api/tasks}. & Wrong password \texttt{401}, unauth \texttt{401}, login \texttt{200}, post-logout \texttt{401}. & Wrong password \texttt{401}, unauth \texttt{401}, logout \texttt{200}, post-logout \texttt{401}. & \textbf{PASS} & \texttt{cs213\_results.json}, \texttt{browser\_e2e\_results.json} \\
+\textbf{TC-04} & \texttt{SEC-02} & Active \texttt{Member}, \texttt{Lead}, and \texttt{Admin} sessions. & \texttt{Member} and \texttt{Lead} attempt \texttt{POST /api/users} and \texttt{GET /api/reports/overview}; \texttt{Admin} repeats both. & \texttt{Member} \& \texttt{Lead} denied (\texttt{403}); \texttt{Admin} allowed (\texttt{201} / \texttt{200}). & \texttt{Member}: \texttt{403}, \texttt{Lead}: \texttt{403}, \texttt{Admin}: \texttt{201} \& \texttt{200}. & \textbf{PASS} & \texttt{cs213\_results.json}, \texttt{browser\_e2e\_results.json} \\
+\textbf{TC-SEC-01} & \texttt{SEC-02}, \texttt{SEC-04} & \texttt{test\_clerk@dsc.test} absent in \texttt{users}. & Non-Admins attempt creating \texttt{test\_clerk@dsc.test}; \texttt{Admin} creates \texttt{test\_clerk@dsc.test}. & Non-Admins \texttt{403}; \texttt{Admin} \texttt{201} + \texttt{USER\_CREATED} logged. & Non-Admins \texttt{403}; \texttt{Admin} \texttt{201} (\texttt{test\_clerk@dsc.test} created \& audited). & \textbf{PASS} & \texttt{cs213\_results.json} \\
+\textbf{TC-ADMIN-SOD} & \texttt{SEC-02} & Active \texttt{Admin} session (\texttt{admin@dsc.test}). & \texttt{Admin} attempts \texttt{POST /api/tasks}, \texttt{POST /api/events}, \texttt{POST /api/events/evt\_git\_workshop/tasks}, \texttt{DELETE /api/tasks/task\_102}. & All operational mutations denied (\texttt{403}) under Separation of Duties. & Returned \texttt{403} on all 4 operational endpoints; write buttons hidden in UI. & \textbf{PASS} & \texttt{cs213\_results.json}, \texttt{browser\_e2e\_results.json} \\
+\textbf{TC-ADVISER-RO} & \texttt{SEC-02} & Active \texttt{Adviser} session (\texttt{adviser@dsc.test}). & Read \texttt{Reports}, \texttt{Data Mart}, \texttt{Audit Log}; attempt \texttt{POST /api/tasks}, \texttt{POST /api/departments}, \texttt{POST /api/reports/datamart/refresh}. & Reads succeed (\texttt{200}); every write denied (\texttt{403}). & All reads \texttt{200}; all writes \texttt{403}; \texttt{Read-Only Oversight} pill shown in UI. & \textbf{PASS} & \texttt{cs213\_results.json}, \texttt{browser\_e2e\_results.json} \\
+\textbf{TC-05} & \texttt{TRX-01} & \texttt{Member} holds \texttt{Accepted} \texttt{Event Director} on Active \texttt{evt\_git\_workshop}. & \texttt{Member} posts \texttt{"Verify PG workshop backup"} to \texttt{/api/events/evt\_git\_workshop/tasks}. & \texttt{201 Created}; \texttt{tasks} and \texttt{activity\_log} increment together. & \texttt{201 Created}. Before: \texttt{tasks=8, audit=14}; After: \texttt{tasks=9, audit=15}. & \textbf{PASS} & \texttt{cs213\_results.json} \\
+\textbf{TC-06} & \texttt{TRX-01} & \texttt{evt\_draft\_ga} is in \texttt{Draft} status. & \texttt{Lead} posts Event task to \texttt{/api/events/evt\_draft\_ga/tasks} so \texttt{trg\_task\_lifecycle\_guard} aborts mid-transaction. & Transaction aborts (\texttt{409}); \texttt{0} partial rows committed. & Returned \texttt{409}. Before: \texttt{tasks=9, audit=15}; After: \texttt{tasks=9, audit=15}. & \textbf{PASS} & \texttt{cs213\_results.json} \\
+\textbf{TC-07} & \texttt{TRX-02} & \texttt{evt\_design\_jam} has \texttt{0} open \texttt{Event Director} rows. & \texttt{Lead} fires two concurrent \texttt{POST /appointments} via \texttt{Promise.all} for \texttt{usr\_member} and \texttt{usr\_exec}. & One succeeds (\texttt{201}), one conflicts (\texttt{409}); DB keeps \texttt{1} open Director. & Outcomes \texttt{[201, 409]}; PostgreSQL holds \texttt{1} row (\texttt{ux\_event\_one\_open\_director}). & \textbf{PASS} & \texttt{cs213\_results.json} \\
+\textbf{TC-08} & \texttt{RPT-01} & Seeded Oct \& Nov 2026 tasks (+1 from \texttt{TC-05}, \texttt{1} Archived). & \texttt{Admin} queries \texttt{GET /api/reports/detailed} for \texttt{2026-10-01..2026-10-31} and \texttt{2026-11-01..2026-11-30}. & October returns Oct non-archived rows; November returns Nov rows. & October: \texttt{3} rows; November: \texttt{5} rows (\texttt{Archived} excluded). & \textbf{PASS} & \texttt{cs213\_results.json} \\
+\textbf{TC-09} & \texttt{RPT-02} & Seeded DB with \texttt{1} \texttt{Archived} task and \texttt{1} \texttt{Draft} event. & \texttt{Adviser} queries \texttt{GET /api/reports/summary}. & Summary total equals \texttt{8} live tasks and lists \texttt{1} archived + \texttt{1} draft excluded. & \texttt{totalTasks = 8}; exclusions: \texttt{excludedArchivedTasks: 1}, \texttt{excludedDraftEvents: 1}. & \textbf{PASS} & \texttt{cs213\_results.json} \\
+\textbf{TC-10} & \texttt{RPT-03} & Seeded overdue and unassigned \texttt{High}/\texttt{Critical} tasks. & \texttt{Adviser} queries \texttt{GET /api/reports/exceptions?asOfDate=2026-11-25}. & Flags overdue incomplete tasks (\texttt{<= 2026-11-25}) and unassigned \texttt{High}/\texttt{Critical} tasks. & Flagged \texttt{4} overdue tasks and \texttt{3} unassigned \texttt{High}/\texttt{Critical} tasks. & \textbf{PASS} & \texttt{cs213\_results.json} \\
+\textbf{TC-11} & \texttt{ADV-01} & Seeded Data Mart synced; \texttt{Admin} renames \texttt{dept\_fin} to \texttt{'Finance \& Audit'}. & 1. \texttt{Adviser} checks \texttt{GET /api/reports/datamart}. 2. \texttt{Admin} posts \texttt{POST /api/reports/datamart/refresh}. & Drift sets \texttt{dimensionsSynced=false}; refresh restores \texttt{reconciled=true} (\texttt{Mart == OLTP}). & Stale \texttt{dimensionsSynced=false}; after refresh \texttt{reconciled=true} (\texttt{8 == 8}). & \textbf{PASS} & \texttt{cs213\_results.json}, \texttt{browser\_e2e\_results.json} \\
+\textbf{TC-DEL-01} & \texttt{FR-01} & Unused \texttt{Created} task \& empty dept vs. \texttt{Assigned} task \texttt{task\_101} \& \texttt{dept\_creatives}. & \texttt{Lead} deletes \texttt{Created} task \& tries \texttt{task\_101}; \texttt{Admin} deletes empty dept \& tries \texttt{dept\_creatives}. & Unused records delete (\texttt{200}, follow-up \texttt{GET} \texttt{404}); in-use records return \texttt{409}. & Unused task \& dept deleted (\texttt{200}); \texttt{task\_101} \& \texttt{dept\_creatives} blocked (\texttt{409}). & \textbf{PASS} & \texttt{cs213\_results.json}, \texttt{browser\_e2e\_results.json} \\
+\textbf{TC-AUDIT-01} & \texttt{SEC-02}, \texttt{RPT-01} & Accepted \texttt{Event Staff} (\texttt{usr\_exec}), \texttt{Member} assignee on \texttt{task\_101}, and \texttt{2026-10-31T23:30:00Z} UTC edge task. & 1. \texttt{Event Staff} tries Event task via API \& direct SQL. 2. \texttt{Member} tries \texttt{PATCH /api/tasks/task\_101} with \texttt{Created}/\texttt{Archived}. 3. Query Detailed Report for \texttt{2026-10-31} vs \texttt{2026-11-01}. & \texttt{Event Staff} blocked (\texttt{403} \& \texttt{EVENT\_TASK\_GUARD}), assignee bypass blocked (\texttt{403}), UTC edge task matches \texttt{2026-10-31} only. & API \texttt{403}, trigger \texttt{EVENT\_TASK\_GUARD}, assignee \texttt{403}, UTC boundary matched \texttt{2026-10-31} only. & \textbf{PASS} & \texttt{cs213\_results.json} \\
+\textbf{TC-12} & \texttt{SEC-04} & Above auth, CRUD, delete \& ETL actions executed. & \texttt{Adviser} queries \texttt{GET /api/reports/audit-log?page=1\&pageSize=30}. & Audit log records actor, role, action, target, and timestamp for all key events. & Verified \texttt{AUTH\_LOGIN\_*}, \texttt{AUTH\_LOGOUT}, \texttt{USER\_CREATED}, \texttt{EVENT\_TASK\_CREATED}, \texttt{TASK\_DELETED}, \texttt{DEPARTMENT\_DELETED}, \texttt{DATAMART\_REFRESHED}. & \textbf{PASS} & \texttt{cs213\_results.json} \\
+\textbf{TC-DB-PRIV} & \texttt{SEC-03} & Runtime pool connected as least-privilege role \texttt{dsc\_app}. & Execute \texttt{DROP TABLE activity\_log} using the runtime \texttt{dsc\_app} pool. & PostgreSQL rejects DDL (\texttt{must be owner of table} / \texttt{permission denied}). & Rejected cleanly by PostgreSQL (\texttt{dscAppDropRejected: true}). & \textbf{PASS} & \texttt{cs213\_results.json} \\
+\bottomrule
+\end{longtable}
+\subsection*{3. Defect \& Retest Log}
+\begin{longtable}{p{0.23\textwidth} p{0.23\textwidth} p{0.23\textwidth} p{0.23\textwidth}}
+\toprule
+\textbf{ID} & \textbf{Area} & \textbf{Defect Found} & \textbf{Fix Applied \& Retest} \\
+\midrule
+\endhead
+\texttt{DEF-01} & Seed Fixture vs Trigger & Seeded \texttt{task\_106} originally listed an unaccepted appointee as \texttt{created\_by}, triggering \texttt{EVENT\_TASK\_GUARD} abort during seeding. & Updated seed author to \texttt{usr\_lead} while keeping \texttt{exec} appointment \texttt{Proposed} for live Accept demo. \textbf{Retest: PASS}. \\
+\texttt{DEF-02} & Local PG Startup & Initial \texttt{pg-local.ps1} stored \texttt{postgres.log} inside \texttt{.pgdata} and hit a \texttt{psql} null-trim error when DB didn't exist yet. & Moved \texttt{postgres.log} outside \texttt{.pgdata}, used non-blocking \texttt{pg\_ctl} + \texttt{pg\_isready} polling, and fixed \texttt{("\$dbExists").Trim()}. \textbf{Retest: PASS}. \\
+\texttt{DEF-03} & Credential Hygiene & Default fallback DB passwords existed in source files. & Externalized all DB passwords to gitignored \texttt{.env} loaded by \texttt{src/env.js} and \texttt{psql -v app\_pass}. \textbf{Retest: PASS}. \\
+\texttt{DEF-04} & Event Staff Scope & \texttt{fn\_task\_lifecycle\_guard} and \texttt{events.js} checked \texttt{status = 'Accepted'} without \texttt{role = 'Event Director'}, allowing accepted \texttt{Event Staff} to create Event tasks. & Added \texttt{AND role = 'Event Director'} in both \texttt{sql/schema.sql} and \texttt{src/routes/events.js}; verified via \texttt{TC-AUDIT-01}. \textbf{Retest: PASS}. \\
+\texttt{DEF-05} & Assignee Status Bypass & \texttt{PATCH /api/tasks/:id} allowed a non-manager \texttt{Member} assignee to set \texttt{status} to \texttt{Created} or \texttt{Archived}. & Restricted non-manager assignees to \texttt{Assigned <-> Ongoing -> Completed} self-service transitions (\texttt{403} otherwise); verified via \texttt{TC-AUDIT-01}. \textbf{Retest: PASS}. \\
+\texttt{DEF-06} & Detailed Report Timezone & \texttt{GET /api/reports/detailed} filtered \texttt{t.created\_at::date} in local DB timezone while Data Mart ETL grouped by \texttt{AT TIME ZONE 'UTC'}. & Updated \texttt{startDate}/\texttt{endDate} predicates in \texttt{src/routes/reports.js} to \texttt{(t.created\_at AT TIME ZONE 'UTC')::date}; verified via \texttt{TC-AUDIT-01}. \textbf{Retest: PASS}. \\
+\bottomrule
+\end{longtable}
+\subsection*{4. Honest Scope \& Limitations}
+\begin{itemize}
+\item Runs on a local computer (\texttt{127.0.0.1:3000} + PostgreSQL 18 on \texttt{5433}) using synthetic demo accounts.
+\item Data Mart refresh performs full atomic recomputation per run—ideal for student organization scale.
+\end{itemize}
+\end{document}
