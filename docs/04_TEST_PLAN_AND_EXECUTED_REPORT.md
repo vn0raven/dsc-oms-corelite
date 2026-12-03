@@ -50,6 +50,30 @@
 
 ---
 
-## 4. Honest Scope & Limitations
+## 4. Execution Evidence (Live Application Screenshots)
+
+![Figure 4.1 — TC-03 Authentication Guard: Wrong Password Rejected on Sign-In](assets/evidence/fig_01_login_wrong_pass.png)
+
+![Figure 4.2 — TC-01 / TC-DEL-01 Core CRUD & Safe Delete: Lead Task Modal](assets/evidence/fig_02_lead_tasks_crud.png)
+
+![Figure 4.3 — TC-05 Atomic Event Task Creation: Accepted Event Director Workspace](assets/evidence/fig_03_member_event_director.png)
+
+![Figure 4.4 — TC-05 Cross-View Persistence: Same Task Row Linked by event_id in Tasks](assets/evidence/fig_04_tasks_cross_view.png)
+
+![Figure 4.5 — TC-04 / TC-ADMIN-SOD Governance View: Admin Departments & Role Scope](assets/evidence/fig_05_admin_sod_departments.png)
+
+![Figure 4.6 — TC-08 / TC-09 Reporting: Detailed & Summary Totals Excluding Archived & Draft](assets/evidence/fig_06_reports_detailed_summary.png)
+
+![Figure 4.7 — TC-10 Reporting: Exception Report Flagging Overdue & Unassigned Priority Tasks](assets/evidence/fig_07_reports_exceptions.png)
+
+![Figure 4.8 — TC-11 Operations Data Mart: Admin Atomic Refresh & 1:1 Reconciliation](assets/evidence/fig_08_reports_datamart.png)
+
+![Figure 4.9 — TC-ADVISER-RO Oversight: Read-Only Mode with Write Controls Hidden](assets/evidence/fig_09_adviser_readonly.png)
+
+![Figure 4.10 — TC-12 Audit Trail: Immutable activity_log Entries with Actor & Role](assets/evidence/fig_10_audit_log.png)
+
+---
+
+## 5. Honest Scope & Limitations
 - Runs on a local computer (`127.0.0.1:3000` + PostgreSQL 18 on `5433`) using synthetic demo accounts.
 - Data Mart refresh performs full atomic recomputation per run—ideal for student organization scale.

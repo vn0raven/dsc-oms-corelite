@@ -102,6 +102,11 @@ def parse_md(md: str, diag_counter: list[int]) -> list[Block]:
             blocks.append(Block("heading", m.group(2).strip(), level=len(m.group(1))))
             i += 1
             continue
+        im = re.match(r"^!\[([^\]]*)\]\(([^)]+)\)$", s)
+        if im:
+            blocks.append(Block("image", {"alt": im.group(1).strip(), "path": im.group(2).strip()}))
+            i += 1
+            continue
         if "|" in line and i + 1 < len(lines) and is_sep(lines[i + 1]):
             headers = split_row(line)
             i += 2
@@ -183,6 +188,16 @@ def render_blocks_html(blocks: list[Block]) -> str:
                 f'<div class="diagram-block"><div class="mermaid" data-diag-index="{b.diagram_index}">{html.escape(str(b.data))}</div>'
                 f'<div class="caption">{html.escape(cap)}</div></div>'
             )
+        elif b.kind == "image":
+            img_info = b.data  # type: ignore
+            img_file = DOCS / str(img_info["path"])
+            if img_file.exists():
+                b64 = base64.b64encode(img_file.read_bytes()).decode("ascii")
+                alt = html.escape(str(img_info["alt"]))
+                parts.append(
+                    f'<figure class="figure-block"><img src="data:image/png;base64,{b64}" alt="{alt}" />'
+                    f'<figcaption class="caption">{alt}</figcaption></figure>'
+                )
         elif b.kind == "table":
             td = b.data  # type: ignore
             ths = "".join(f"<th>{inline_html(h)}</th>" for h in td["headers"])
@@ -198,31 +213,34 @@ def render_blocks_html(blocks: list[Block]) -> str:
 
 DOC_CSS = """
 body { font-family: "Times New Roman", Georgia, serif; color: #000; font-size: 10.2pt; line-height: 1.42; margin: 0; }
-.cover { page-break-after: always; padding-top: 0.35in; text-align: center; font-size: 12pt; line-height: 1.55; }
+.cover { page-break-after: always; break-after: page; padding-top: 0.35in; text-align: center; font-size: 12pt; line-height: 1.55; }
 .cover .cover-title { font-size: 15pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3pt; margin: 0 auto 24pt; max-width: 6.4in; line-height: 1.35; }
 .cover .cover-seal { width: 1.65in; height: 1.65in; object-fit: contain; display: block; margin: 0 auto 26pt; }
 .cover .cover-line { margin: 0; }
 .cover .cover-bold { font-weight: bold; }
 .cover .cover-rule { width: 3.4in; border: none; border-top: 1pt solid #000; margin: 20pt auto; }
 .cover .cover-author { font-weight: bold; margin-top: 6pt; }
-h1 { font-size: 15pt; margin: 16pt 0 6pt; page-break-after: avoid; }
-h2 { font-size: 12.5pt; margin: 13pt 0 5pt; page-break-after: avoid; }
-h3 { font-size: 11pt; margin: 10pt 0 4pt; page-break-after: avoid; }
-p { margin: 0 0 6pt; }
+h1 { font-size: 15pt; margin: 16pt 0 6pt; page-break-after: avoid; break-after: avoid; }
+h2 { font-size: 12.5pt; margin: 13pt 0 5pt; page-break-after: avoid; break-after: avoid; }
+h3 { font-size: 11pt; margin: 10pt 0 4pt; page-break-after: avoid; break-after: avoid; }
+h4 { font-size: 10.2pt; margin: 8pt 0 4pt; page-break-after: avoid; break-after: avoid; }
+p { margin: 0 0 6pt; orphans: 3; widows: 3; }
 ul, ol { margin: 0 0 8pt 18pt; padding: 0; }
 li { margin-bottom: 3pt; }
 code { font-family: Consolas, monospace; font-size: 8.8pt; background: #f3f4f6; padding: 1pt 3pt; }
-pre { background: #f3f4f6; border: 1px solid #d1d5db; padding: 8pt; font-size: 8.5pt; white-space: pre-wrap; }
+pre { background: #f3f4f6; border: 1px solid #d1d5db; padding: 8pt; font-size: 8.5pt; white-space: pre-wrap; page-break-inside: avoid; break-inside: avoid; }
 table { width: 100%; border-collapse: collapse; margin: 10pt 0 14pt; font-size: 8.8pt; border-top: 1.5pt solid #000; border-bottom: 1.5pt solid #000; page-break-inside: auto; }
 thead { display: table-header-group; }
-tr { page-break-inside: avoid; }
+tr { page-break-inside: avoid; break-inside: avoid; }
 th, td { border: none; padding: 4pt 6pt; vertical-align: top; text-align: left; }
 th { border-top: 1.5pt solid #000; border-bottom: 0.75pt solid #000; background: transparent; font-weight: bold; padding: 5pt 6pt; vertical-align: bottom; }
 tbody tr:first-child td { padding-top: 6pt; }
 tbody tr:last-child td { padding-bottom: 6pt; }
-.section { page-break-before: always; }
-.diagram-block { margin: 10pt 0 14pt; text-align: center; page-break-inside: avoid; }
-.diagram-block svg { max-width: 100%; height: auto; }
+.section { page-break-before: always; break-before: page; }
+.diagram-block { margin: 8pt 0 12pt; text-align: center; page-break-inside: avoid; break-inside: avoid; }
+.diagram-block svg { max-width: 100%; max-height: 7.4in; width: auto; height: auto; }
+.figure-block { margin: 8pt 0 14pt; text-align: center; page-break-inside: avoid; break-inside: avoid; }
+.figure-block img { max-width: 100%; max-height: 3.55in; width: auto; height: auto; border: 0.75pt solid #cbd5e1; display: block; margin: 0 auto 4pt; }
 .caption { font-size: 9pt; font-weight: bold; margin-top: 4pt; }
 """
 
@@ -238,9 +256,10 @@ def strip_md(text: str) -> str:
     return re.sub(r"[`*]", "", text)
 
 
-def docx_image_para(rid: str, cx: int, cy: int, doc_pr_id: int, name: str) -> str:
+def docx_image_para(rid: str, cx: int, cy: int, doc_pr_id: int, name: str, keep_next: bool = False) -> str:
+    kn = "<w:keepNext/>" if keep_next else ""
     return (
-        f'<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="160"/></w:pPr><w:r><w:drawing>'
+        f'<w:p><w:pPr><w:jc w:val="center"/>{kn}<w:spacing w:after="100"/></w:pPr><w:r><w:drawing>'
         f'<wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">'
         f'<wp:extent cx="{cx}" cy="{cy}"/><wp:docPr id="{doc_pr_id}" name="{xml_escape(name)}"/>'
         f'<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
@@ -257,11 +276,13 @@ def build_docx(parsed_docs: list[list[Block]], diagram_pngs: list[bytes], seal_p
     ns_w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
     body_xml: list[str] = []
     img_rels: list[tuple[str, str, bytes]] = []
+    ev_counter = 0
 
-    def p_xml(text: str, bold: bool = False, size_half_pt: int = 21, center: bool = False, after: int = 100) -> str:
+    def p_xml(text: str, bold: bool = False, size_half_pt: int = 21, center: bool = False, after: int = 100, keep_next: bool = False) -> str:
         jc = '<w:jc w:val="center"/>' if center else ""
+        kn = "<w:keepNext/>" if keep_next else ""
         rpr = f'<w:rPr>{"<w:b/>" if bold else ""}<w:sz w:val="{size_half_pt}"/><w:szCs w:val="{size_half_pt}"/></w:rPr>'
-        return f'<w:p><w:pPr>{jc}<w:spacing w:after="{after}"/></w:pPr><w:r>{rpr}<w:t xml:space="preserve">{xml_escape(strip_md(text))}</w:t></w:r></w:p>'
+        return f'<w:p><w:pPr>{jc}{kn}<w:spacing w:after="{after}"/></w:pPr><w:r>{rpr}<w:t xml:space="preserve">{xml_escape(strip_md(text))}</w:t></w:r></w:p>'
 
     def rule_xml() -> str:
         return (
@@ -294,7 +315,7 @@ def build_docx(parsed_docs: list[list[Block]], diagram_pngs: list[bytes], seal_p
         for b in blocks:
             if b.kind == "heading":
                 sz = 28 if b.level == 1 else 24 if b.level == 2 else 22
-                body_xml.append(p_xml(str(b.data), bold=True, size_half_pt=sz))
+                body_xml.append(p_xml(str(b.data), bold=True, size_half_pt=sz, keep_next=True))
             elif b.kind == "paragraph":
                 body_xml.append(p_xml(str(b.data)))
             elif b.kind == "code":
@@ -323,7 +344,8 @@ def build_docx(parsed_docs: list[list[Block]], diagram_pngs: list[bytes], seal_p
                         f'<w:tc><w:tcPr><w:tcBorders>{bdr}</w:tcBorders></w:tcPr>{p_xml(c, bold=(r_i == 0), size_half_pt=18, after=40)}</w:tc>'
                         for c in row
                     )
-                    rows_xml.append(f"<w:tr>{cells}</w:tr>")
+                    tr_pr = '<w:trPr><w:cantSplit/>' + ('<w:tblHeader/>' if r_i == 0 else '') + '</w:trPr>'
+                    rows_xml.append(f"<w:tr>{tr_pr}{cells}</w:tr>")
                 tbl_pr = (
                     '<w:tblPr><w:tblW w:w="9360" w:type="dxa"/>'
                     '<w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="90" w:type="dxa"/>'
@@ -338,9 +360,27 @@ def build_docx(parsed_docs: list[list[Block]], diagram_pngs: list[bytes], seal_p
                 max_emu = 5900000
                 cx = min(max_emu, w_px * 9525)
                 cy = int(cx * (h_px / max(1, w_px)))
-                body_xml.append(docx_image_para(rid, cx, cy, b.diagram_index + 1, f"Diagram{b.diagram_index + 1}"))
+                body_xml.append(docx_image_para(rid, cx, cy, b.diagram_index + 1, f"Diagram{b.diagram_index + 1}", keep_next=True))
                 cap = CAPTIONS[b.diagram_index] if b.diagram_index < len(CAPTIONS) else f"Figure {b.diagram_index + 1}"
-                body_xml.append(p_xml(cap, bold=True, size_half_pt=18, center=True))
+                body_xml.append(p_xml(cap, bold=True, size_half_pt=18, center=True, after=160))
+            elif b.kind == "image":
+                img_info = b.data  # type: ignore
+                img_file = DOCS / str(img_info["path"])
+                if img_file.exists():
+                    ev_counter += 1
+                    png = img_file.read_bytes()
+                    rid = f"rId{len(img_rels) + 1}"
+                    img_rels.append((rid, f"media/evidence_{ev_counter}.png", png))
+                    w_px, h_px = png_size(png)
+                    max_w_emu = 5300000  # ~5.8 in
+                    max_h_emu = 3100000  # ~3.4 in
+                    cx = min(max_w_emu, w_px * 9525)
+                    cy = int(cx * (h_px / max(1, w_px)))
+                    if cy > max_h_emu:
+                        cy = max_h_emu
+                        cx = int(cy * (w_px / max(1, h_px)))
+                    body_xml.append(docx_image_para(rid, cx, cy, 200 + ev_counter, f"Evidence{ev_counter}", keep_next=True))
+                    body_xml.append(p_xml(str(img_info["alt"]), bold=True, size_half_pt=18, center=True, after=160))
 
     doc_xml = f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{ns_w}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>{"".join(body_xml)}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080"/></w:sectPr></w:body></w:document>'
     rels_items = "".join(
@@ -404,7 +444,7 @@ def build_latex(parsed_docs: list[list[Block]], out_path: Path) -> None:
         r"\usepackage[T1]{fontenc}",
         r"\usepackage{mathptmx}",
         r"\usepackage[margin=0.75in]{geometry}",
-        r"\usepackage{booktabs,longtable,array,graphicx}",
+        r"\usepackage{booktabs,longtable,array,graphicx,float}",
         r"\renewcommand{\arraystretch}{1.15}",
         r"\begin{document}",
         r"\begin{titlepage}",
@@ -468,6 +508,12 @@ def build_latex(parsed_docs: list[list[Block]], out_path: Path) -> None:
             elif b.kind == "mermaid":
                 cap = CAPTIONS[b.diagram_index] if 0 <= b.diagram_index < len(CAPTIONS) else f"Figure {b.diagram_index + 1}"
                 lines.append(rf"\begin{{center}}\textbf{{{tex_escape(cap)}}} (rendered in PDF/DOCX)\end{{center}}")
+            elif b.kind == "image":
+                img_info = b.data  # type: ignore
+                lines.append(
+                    rf"\begin{{figure}}[H]\centering\includegraphics[width=0.92\textwidth]{{../{img_info['path']}}}"
+                    rf"\caption{{{tex_escape(str(img_info['alt']))}}}\end{{figure}}"
+                )
 
     lines.append(r"\end{document}")
     out_path.write_text("\n".join(lines), encoding="utf-8")

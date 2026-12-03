@@ -3,7 +3,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{mathptmx}
 \usepackage[margin=0.75in]{geometry}
-\usepackage{booktabs,longtable,array,graphicx}
+\usepackage{booktabs,longtable,array,graphicx,float}
 \renewcommand{\arraystretch}{1.15}
 \begin{document}
 \begin{titlepage}
@@ -323,7 +323,18 @@ Following CS 213 design methodology, \textbf{DSC OMS Core-Lite} is modeled acros
 \texttt{DEF-06} & Detailed Report Timezone & \texttt{GET /api/reports/detailed} filtered \texttt{t.created\_at::date} in local DB timezone while Data Mart ETL grouped by \texttt{AT TIME ZONE 'UTC'}. & Updated \texttt{startDate}/\texttt{endDate} predicates in \texttt{src/routes/reports.js} to \texttt{(t.created\_at AT TIME ZONE 'UTC')::date}; verified via \texttt{TC-AUDIT-01}. \textbf{Retest: PASS}. \\
 \bottomrule
 \end{longtable}
-\subsection*{4. Honest Scope \& Limitations}
+\subsection*{4. Execution Evidence (Live Application Screenshots)}
+\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{../assets/evidence/fig_01_login_wrong_pass.png}\caption{Figure 4.1 — TC-03 Authentication Guard: Wrong Password Rejected on Sign-In}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{../assets/evidence/fig_02_lead_tasks_crud.png}\caption{Figure 4.2 — TC-01 / TC-DEL-01 Core CRUD \& Safe Delete: Lead Task Modal}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{../assets/evidence/fig_03_member_event_director.png}\caption{Figure 4.3 — TC-05 Atomic Event Task Creation: Accepted Event Director Workspace}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{../assets/evidence/fig_04_tasks_cross_view.png}\caption{Figure 4.4 — TC-05 Cross-View Persistence: Same Task Row Linked by event\_id in Tasks}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{../assets/evidence/fig_05_admin_sod_departments.png}\caption{Figure 4.5 — TC-04 / TC-ADMIN-SOD Governance View: Admin Departments \& Role Scope}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{../assets/evidence/fig_06_reports_detailed_summary.png}\caption{Figure 4.6 — TC-08 / TC-09 Reporting: Detailed \& Summary Totals Excluding Archived \& Draft}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{../assets/evidence/fig_07_reports_exceptions.png}\caption{Figure 4.7 — TC-10 Reporting: Exception Report Flagging Overdue \& Unassigned Priority Tasks}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{../assets/evidence/fig_08_reports_datamart.png}\caption{Figure 4.8 — TC-11 Operations Data Mart: Admin Atomic Refresh \& 1:1 Reconciliation}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{../assets/evidence/fig_09_adviser_readonly.png}\caption{Figure 4.9 — TC-ADVISER-RO Oversight: Read-Only Mode with Write Controls Hidden}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{../assets/evidence/fig_10_audit_log.png}\caption{Figure 4.10 — TC-12 Audit Trail: Immutable activity\_log Entries with Actor \& Role}\end{figure}
+\subsection*{5. Honest Scope \& Limitations}
 \begin{itemize}
 \item Runs on a local computer (\texttt{127.0.0.1:3000} + PostgreSQL 18 on \texttt{5433}) using synthetic demo accounts.
 \item Data Mart refresh performs full atomic recomputation per run—ideal for student organization scale.
