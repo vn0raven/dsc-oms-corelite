@@ -1,5 +1,5 @@
 {
-  "executedAt": "2026-12-04T09:15:18.591Z",
+  "executedAt": "2026-12-04T09:37:41.688Z",
   "dbms": "PostgreSQL 18",
   "schemaTables": 11,
   "cases": {
@@ -11,7 +11,7 @@
     },
     "TC-01": {
       "status": "PASS",
-      "taskId": "task_47f3964e"
+      "taskId": "task_cc5ba591"
     },
     "TC-02": {
       "status": "PASS",
@@ -115,18 +115,27 @@
       "utcBoundaryExactMatch": true,
       "inactiveDeptRoleBlocked": 400,
       "terminalEventReopenBlocked": 409,
-      "shortTitlePatchBlocked": 400
+      "shortTitlePatchBlocked": 400,
+      "archivedTaskEditBlocked": 409,
+      "eventCloseEndedAppointments": true,
+      "adminSelfActionBlocked": 409,
+      "execCrossDeptAssignBlocked": 403,
+      "passwordChangeRevokedOtherSessions": true,
+      "directoryEmailPrivacyEnforced": true
     },
     "TC-12": {
       "status": "PASS",
       "verifiedActions": [
+        "AUTH_LOGIN_SUCCESS",
+        "AUTH_PASSWORD_CHANGED",
+        "EVENT_UPDATED",
+        "EVENT_APPOINTMENT_PROPOSED",
         "EVENT_CREATED",
         "DEPARTMENT_DELETED",
         "DEPARTMENT_STATUS_CHANGED",
         "DEPARTMENT_CREATED",
         "TASK_UPDATED",
         "EVENT_APPOINTMENT_ACCEPTED",
-        "EVENT_APPOINTMENT_PROPOSED",
         "TASK_DELETED",
         "TASK_CREATED",
         "DATAMART_REFRESHED",
@@ -134,7 +143,6 @@
         "EVENT_TASK_CREATED",
         "USER_CREATED",
         "AUTH_LOGOUT",
-        "AUTH_LOGIN_SUCCESS",
         "AUTH_LOGIN_FAILED"
       ]
     },

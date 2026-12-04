@@ -10,12 +10,13 @@ export function createUsersRouter(pool) {
 
   router.get(
     '/',
-    asyncHandler(async (_req, res) => {
-      const { rows } = await pool.query(`
-        SELECT
+    asyncHandler(async (req, res) => {
+      const canSeeAllEmails = ['Admin', 'Adviser', 'Lead'].includes(req.user.role);
+      const { rows } = await pool.query(
+        `SELECT
           u.id,
           u.name,
-          u.email,
+          CASE WHEN $1::boolean OR u.id = $2 THEN u.email ELSE NULL END AS email,
           u.role,
           u.status,
           u.department_id AS "departmentId",
@@ -31,8 +32,9 @@ export function createUsersRouter(pool) {
             WHEN 'Executive' THEN 3
             ELSE 4
           END,
-          u.name ASC
-      `);
+          u.name ASC`,
+        [canSeeAllEmails, req.user.id]
+      );
       res.json({ users: rows });
     })
   );
@@ -96,6 +98,9 @@ export function createUsersRouter(pool) {
       if (!ROLES.includes(role)) {
         throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid role.');
       }
+      if (req.params.id === req.user.id && role !== 'Admin') {
+        throw new ApiError(409, 'SELF_ACTION_BLOCKED', 'Admins cannot demote their own active account.');
+      }
       const user = await withTransaction(pool, async (client) => {
         const { rows: existing } = await client.query('SELECT id, role, department_id FROM users WHERE id = $1', [req.params.id]);
         if (!existing.length) throw new ApiError(404, 'USER_NOT_FOUND', 'User not found.');
@@ -137,6 +142,9 @@ export function createUsersRouter(pool) {
       const status = req.body?.status;
       if (status !== 'Active' && status !== 'Inactive') {
         throw new ApiError(400, 'VALIDATION_ERROR', "Status must be 'Active' or 'Inactive'.");
+      }
+      if (req.params.id === req.user.id && status === 'Inactive') {
+        throw new ApiError(409, 'SELF_ACTION_BLOCKED', 'Admins cannot deactivate their own active account.');
       }
       const user = await withTransaction(pool, async (client) => {
         const { rows: existing } = await client.query('SELECT id, status FROM users WHERE id = $1', [req.params.id]);

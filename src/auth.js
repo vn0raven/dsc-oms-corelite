@@ -164,6 +164,40 @@ export function createAuthRouter(pool, requireAuth) {
     })
   );
 
+  router.post(
+    '/change-password',
+    requireAuth,
+    blockAdviserWrites,
+    asyncHandler(async (req, res) => {
+      const currentPassword = String(req.body?.currentPassword || '');
+      const newPassword = String(req.body?.newPassword || '');
+      if (newPassword.length < 8) {
+        throw new ApiError(400, 'VALIDATION_ERROR', 'New password must be at least 8 characters.');
+      }
+      await withTransaction(pool, async (client) => {
+        const { rows } = await client.query(
+          'SELECT id, password_hash, password_salt, iterations FROM users WHERE id = $1',
+          [req.user.id]
+        );
+        if (!rows.length || !verifyPassword(currentPassword, rows[0])) {
+          throw new ApiError(401, 'INVALID_CREDENTIALS', 'Current password is incorrect.');
+        }
+        const cred = hashPassword(newPassword);
+        await client.query(
+          `UPDATE users SET password_hash = $1, password_salt = $2, iterations = $3, updated_at = NOW()
+           WHERE id = $4`,
+          [cred.hash, cred.salt, cred.iterations, req.user.id]
+        );
+        await client.query(
+          'UPDATE auth_sessions SET revoked_at = NOW() WHERE user_id = $1 AND token_hash <> $2 AND revoked_at IS NULL',
+          [req.user.id, req.sessionTokenHash]
+        );
+        await logActivity(client, req.user, 'AUTH_PASSWORD_CHANGED', 'USER', req.user.id, null);
+      });
+      res.json({ ok: true });
+    })
+  );
+
   router.get('/me', requireAuth, (req, res) => {
     res.json({ user: req.user });
   });

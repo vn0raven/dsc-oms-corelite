@@ -145,6 +145,13 @@ export function createEventsRouter(pool) {
            RETURNING id, name, description, status, starts_at AS "startsAt", ends_at AS "endsAt"`,
           [nextName, nextDesc, nextStatus, req.params.id]
         );
+        if (['Completed', 'Cancelled'].includes(nextStatus) && nextStatus !== cur.status) {
+          await client.query(
+            `UPDATE event_appointments SET status = 'Ended', ended_at = NOW()
+             WHERE event_id = $1 AND status IN ('Proposed', 'Accepted')`,
+            [req.params.id]
+          );
+        }
         await logActivity(client, req.user, 'EVENT_UPDATED', 'EVENT', req.params.id, { status: nextStatus });
         return rows[0];
       });

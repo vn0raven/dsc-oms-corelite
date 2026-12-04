@@ -125,11 +125,14 @@ export function createTasksRouter(pool) {
 
       if (assigneeId) {
         const { rows: userRows } = await pool.query(
-          "SELECT id, role FROM users WHERE id = $1 AND status = 'Active'",
+          "SELECT id, role, department_id FROM users WHERE id = $1 AND status = 'Active'",
           [assigneeId]
         );
         if (!userRows.length || ['Admin', 'Adviser'].includes(userRows[0].role)) {
           throw new ApiError(400, 'ASSIGNEE_INVALID', 'Assignee must be an Active operational member or officer.');
+        }
+        if (req.user.role === 'Executive' && !eventId && userRows[0].department_id !== req.user.departmentId) {
+          throw new ApiError(403, 'FORBIDDEN', 'Executives can only assign own-department members to non-Event tasks.');
         }
       }
 
@@ -172,6 +175,9 @@ export function createTasksRouter(pool) {
         if (!isManager && !isAssignee) {
           throw new ApiError(403, 'FORBIDDEN', 'You do not have permission to update this task.');
         }
+        if (cur.status === 'Archived') {
+          throw new ApiError(409, 'TASK_ARCHIVED', 'Archived tasks are read-only; restore the task before editing.');
+        }
 
         let nextTitle = cur.title;
         let nextDesc = cur.description;
@@ -194,9 +200,12 @@ export function createTasksRouter(pool) {
           if (req.body?.assigneeId !== undefined) {
             nextAssignee = req.body.assigneeId || null;
             if (nextAssignee) {
-              const { rows: usrs } = await client.query("SELECT id, role FROM users WHERE id = $1 AND status = 'Active'", [nextAssignee]);
+              const { rows: usrs } = await client.query("SELECT id, role, department_id FROM users WHERE id = $1 AND status = 'Active'", [nextAssignee]);
               if (!usrs.length || ['Admin', 'Adviser'].includes(usrs[0].role)) {
                 throw new ApiError(400, 'ASSIGNEE_INVALID', 'Assignee must be Active and an operational role.');
+              }
+              if (req.user.role === 'Executive' && !cur.event_id && usrs[0].department_id !== req.user.departmentId) {
+                throw new ApiError(403, 'FORBIDDEN', 'Executives can only assign own-department members to non-Event tasks.');
               }
               if (cur.status === 'Created') nextStatus = 'Assigned';
             } else if (cur.status === 'Assigned') {

@@ -415,6 +415,74 @@ test('DSC OMS Core-Lite CS 213 Complete PostgreSQL Verification Suite', async (t
     400
   );
 
+  // Additional real-world guards (#1-#6):
+  const archivedId = (await adminPool.query("SELECT id FROM tasks WHERE status = 'Archived' LIMIT 1")).rows[0].id;
+  assert.equal(
+    (await req(baseUrl, `/api/tasks/${archivedId}`, { method: 'PATCH', cookie: leadCookie, body: { description: 'Blocked edit' } })).status,
+    409
+  );
+
+  const closeEvt = await req(baseUrl, '/api/events', { method: 'POST', cookie: leadCookie, body: { name: 'Closing Lab', status: 'Active' } });
+  assert.equal(closeEvt.status, 201);
+  const openAppt = await req(baseUrl, `/api/events/${closeEvt.body.event.id}/appointments`, {
+    method: 'POST',
+    cookie: leadCookie,
+    body: { userId: 'usr_member', role: 'Event Staff' },
+  });
+  assert.equal(openAppt.status, 201);
+  assert.equal(
+    (await req(baseUrl, `/api/events/${closeEvt.body.event.id}`, { method: 'PATCH', cookie: leadCookie, body: { status: 'Completed' } })).status,
+    200
+  );
+  const endedStatus = (await adminPool.query('SELECT status FROM event_appointments WHERE id = $1', [openAppt.body.appointment.id])).rows[0].status;
+  assert.equal(endedStatus, 'Ended');
+
+  assert.equal(
+    (await req(baseUrl, '/api/users/usr_admin/status', { method: 'PATCH', cookie: adminCookie, body: { status: 'Inactive' } })).status,
+    409
+  );
+  assert.equal(
+    (await req(baseUrl, '/api/users/usr_admin/role', { method: 'PATCH', cookie: adminCookie, body: { role: 'Member', departmentId: 'dept_tech' } })).status,
+    409
+  );
+
+  assert.equal(
+    (await req(baseUrl, '/api/tasks', {
+      method: 'POST',
+      cookie: execCookie,
+      body: { title: 'Cross-Dept Assign Test', departmentId: 'dept_creatives', assigneeId: 'usr_member' },
+    })).status,
+    403
+  );
+
+  const clerkSessionA = await login(baseUrl, 'test_clerk@dsc.test', 'UserPass#2026');
+  const clerkSessionB = await login(baseUrl, 'test_clerk@dsc.test', 'UserPass#2026');
+  assert.equal(
+    (await req(baseUrl, '/api/auth/change-password', {
+      method: 'POST',
+      cookie: clerkSessionA,
+      body: { currentPassword: 'WrongPassword!', newPassword: 'NewClerkPass#2026' },
+    })).status,
+    401
+  );
+  assert.equal(
+    (await req(baseUrl, '/api/auth/change-password', {
+      method: 'POST',
+      cookie: clerkSessionA,
+      body: { currentPassword: 'UserPass#2026', newPassword: 'NewClerkPass#2026' },
+    })).status,
+    200
+  );
+  assert.equal((await req(baseUrl, '/api/tasks', { cookie: clerkSessionB })).status, 401);
+  assert.ok(await login(baseUrl, 'test_clerk@dsc.test', 'NewClerkPass#2026'));
+
+  const memDir = await req(baseUrl, '/api/users', { cookie: memberCookie });
+  assert.equal(memDir.status, 200);
+  assert.equal(memDir.body.users.find((u) => u.id === 'usr_member').email, 'member@dsc.test');
+  assert.equal(memDir.body.users.find((u) => u.id === 'usr_admin').email, null);
+  const leadDir = await req(baseUrl, '/api/users', { cookie: leadCookie });
+  assert.equal(leadDir.body.users.find((u) => u.id === 'usr_admin').email, 'admin@dsc.test');
+
   evidence.cases['TC-AUDIT-01'] = {
     status: 'PASS',
     eventStaffApiBlocked: 403,
@@ -424,10 +492,16 @@ test('DSC OMS Core-Lite CS 213 Complete PostgreSQL Verification Suite', async (t
     inactiveDeptRoleBlocked: 400,
     terminalEventReopenBlocked: 409,
     shortTitlePatchBlocked: 400,
+    archivedTaskEditBlocked: 409,
+    eventCloseEndedAppointments: true,
+    adminSelfActionBlocked: 409,
+    execCrossDeptAssignBlocked: 403,
+    passwordChangeRevokedOtherSessions: true,
+    directoryEmailPrivacyEnforced: true,
   };
 
   // TC-12: Audit trail completeness
-  const auditRes = await req(baseUrl, '/api/reports/audit-log?page=1&pageSize=30', { cookie: adviserCookie });
+  const auditRes = await req(baseUrl, '/api/reports/audit-log?page=1&pageSize=50', { cookie: adviserCookie });
   assert.equal(auditRes.status, 200);
   const actions = new Set(auditRes.body.entries.map((e) => e.action));
   for (const required of ['AUTH_LOGIN_FAILED', 'AUTH_LOGIN_SUCCESS', 'AUTH_LOGOUT', 'USER_CREATED', 'EVENT_TASK_CREATED', 'TASK_DELETED', 'DEPARTMENT_DELETED', 'DATAMART_REFRESHED']) {
