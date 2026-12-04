@@ -83,7 +83,8 @@ async function buildDataMartPayload(pool, canRefresh) {
 
 export function createReportsRouter(pool) {
   const router = express.Router();
-  const canViewReports = requireRoles('Admin', 'Adviser');
+  const canViewReports = requireRoles('Admin', 'Adviser', 'Lead');
+  const canViewAudit = requireRoles('Admin', 'Adviser');
 
   router.get(
     '/overview',
@@ -347,7 +348,7 @@ export function createReportsRouter(pool) {
 
   router.get(
     '/audit-log',
-    canViewReports,
+    canViewAudit,
     asyncHandler(async (req, res) => {
       const page = Math.max(1, Number(req.query.page || 1) || 1);
       const pageSize = Math.min(50, Math.max(5, Number(req.query.pageSize || 12) || 12));

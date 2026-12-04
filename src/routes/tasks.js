@@ -182,7 +182,12 @@ export function createTasksRouter(pool) {
         let nextProgress = cur.progress;
 
         if (isManager) {
-          if (req.body?.title !== undefined) nextTitle = String(req.body.title).trim();
+          if (req.body?.title !== undefined) {
+            nextTitle = String(req.body.title).trim();
+            if (nextTitle.length < 3 || nextTitle.length > 200) {
+              throw new ApiError(400, 'VALIDATION_ERROR', 'Task title must be between 3 and 200 characters.');
+            }
+          }
           if (req.body?.description !== undefined) nextDesc = req.body.description ? String(req.body.description).trim() : null;
           if (req.body?.priority !== undefined && PRIORITIES.includes(req.body.priority)) nextPriority = req.body.priority;
           if (req.body?.deadline !== undefined) nextDeadline = req.body.deadline || null;

@@ -133,6 +133,9 @@ export function createEventsRouter(pool) {
         if (!EVENT_STATUSES.includes(nextStatus)) {
           throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid event status.');
         }
+        if (['Completed', 'Cancelled'].includes(cur.status) && nextStatus !== cur.status) {
+          throw new ApiError(409, 'EVENT_STATE_LOCKED', `Cannot transition a ${cur.status} event to ${nextStatus}.`);
+        }
         const nextName = req.body?.name !== undefined ? String(req.body.name).trim() : cur.name;
         const nextDesc = req.body?.description !== undefined ? String(req.body.description || '').trim() || null : cur.description;
 

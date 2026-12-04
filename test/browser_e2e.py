@@ -126,9 +126,15 @@ def main() -> None:
             checks.append({"step": "adviser_readonly_oversight", "postStatus": adv_post, "passed": True})
             logout_ui(page)
 
-            # 4. Lead: Reports/Audit hidden, creates and permanently deletes a Created task, GET /api/reports/overview -> 403
+            # 4. Lead: sees Reports (no Refresh) & no Audit Log, creates & deletes Created task, GET /api/reports/audit-log -> 403
             login_ui(page, "lead@dsc.test", "LeadPass#2026")
-            assert page.locator('[data-nav="reports"]').count() == 0, "Lead must not see Reports nav"
+            assert page.locator('[data-nav="reports"]').count() == 1, "Lead must see Reports nav"
+            assert page.locator('[data-nav="audit"]').count() == 0, "Lead must not see Audit Log nav"
+            page.click('[data-nav="reports"]')
+            page.wait_for_selector('[data-rtab="datamart"]', timeout=5000)
+            page.click('[data-rtab="datamart"]')
+            page.wait_for_selector('[data-dm-reconciled="true"]', timeout=5000)
+            assert page.locator("#refresh-dm-btn").count() == 0, "Lead must not see Refresh Data Mart"
             page.click('[data-nav="tasks"]')
             page.click("#new-task-btn")
             page.fill('#create-task-form input[name="title"]', "E2E Temp Delete Task")
@@ -138,9 +144,9 @@ def main() -> None:
             page.wait_for_selector("#delete-task", timeout=5000)
             page.click("#delete-task")
             page.wait_for_selector("#modal-backdrop[hidden]", state="attached", timeout=5000)
-            lead_rpt = page.evaluate("async () => (await fetch('/api/reports/overview')).status")
-            assert lead_rpt == 403, f"Expected 403 for Lead reports, got {lead_rpt}"
-            checks.append({"step": "lead_ops_and_safe_delete", "reportsStatus": lead_rpt, "passed": True})
+            lead_audit = page.evaluate("async () => (await fetch('/api/reports/audit-log')).status")
+            assert lead_audit == 403, f"Expected 403 for Lead audit-log, got {lead_audit}"
+            checks.append({"step": "lead_ops_reports_and_safe_delete", "auditStatus": lead_audit, "passed": True})
             logout_ui(page)
 
             # 5. Member (Accepted Event Director): creates Event task, finds it in Tasks, Reports -> 403

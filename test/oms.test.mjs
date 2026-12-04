@@ -124,7 +124,7 @@ test('DSC OMS Core-Lite CS 213 Complete PostgreSQL Verification Suite', async (t
   assert.equal(usersAfter, usersBefore);
   evidence.cases['TC-02'] = { status: 'PASS', dupEmailStatus: 409, dupDeptStatus: 409, usersCount: usersAfter };
 
-  // TC-04 & TC-SEC-01: Authorization matrix (Lead & Member denied 403 on user create & reports; Admin allowed)
+  // TC-04 & TC-SEC-01: Authorization matrix (Member denied reports/users; Lead allowed read-only reports, denied users/audit/refresh; Admin allowed)
   assert.equal(
     (await req(baseUrl, '/api/users', {
       method: 'POST',
@@ -142,7 +142,9 @@ test('DSC OMS Core-Lite CS 213 Complete PostgreSQL Verification Suite', async (t
     403
   );
   assert.equal((await req(baseUrl, '/api/reports/overview', { cookie: memberCookie })).status, 403);
-  assert.equal((await req(baseUrl, '/api/reports/overview', { cookie: leadCookie })).status, 403);
+  assert.equal((await req(baseUrl, '/api/reports/overview', { cookie: leadCookie })).status, 200);
+  assert.equal((await req(baseUrl, '/api/reports/audit-log', { cookie: leadCookie })).status, 403);
+  assert.equal((await req(baseUrl, '/api/reports/datamart/refresh', { method: 'POST', cookie: leadCookie, body: {} })).status, 403);
 
   const adminCreateUser = await req(baseUrl, '/api/users', {
     method: 'POST',
@@ -151,7 +153,7 @@ test('DSC OMS Core-Lite CS 213 Complete PostgreSQL Verification Suite', async (t
   });
   assert.equal(adminCreateUser.status, 201);
   assert.equal((await req(baseUrl, '/api/reports/overview', { cookie: adminCookie })).status, 200);
-  evidence.cases['TC-04'] = { status: 'PASS', memberDenied: 403, leadDenied: 403, adminAllowed: 201 };
+  evidence.cases['TC-04'] = { status: 'PASS', memberDenied: 403, leadDeniedUsersAndAudit: 403, leadReportsRead: 200, adminAllowed: 201 };
   evidence.cases['TC-SEC-01'] = { status: 'PASS', testClerkEmail: 'test_clerk@dsc.test', createdByAdmin: 201 };
 
   // TC-ADMIN-SOD: Strict Page 4 Separation of Duties (Admin denied 403 on Events & Tasks mutations)
@@ -216,14 +218,23 @@ test('DSC OMS Core-Lite CS 213 Complete PostgreSQL Verification Suite', async (t
   assert.equal(openDirectors, 1);
   evidence.cases['TC-07'] = { status: 'PASS', concurrentStatuses: raceStatuses, openDirectorCountInDb: openDirectors };
 
-  // TC-08: Detailed report date filters (October vs November excluding Archived)
+  // TC-08: Detailed report date filters (October vs November excluding Archived; TC-05 task is in current UTC month)
   const octDet = await req(baseUrl, '/api/reports/detailed?startDate=2026-10-01&endDate=2026-10-31', { cookie: adminCookie });
   const novDet = await req(baseUrl, '/api/reports/detailed?startDate=2026-11-01&endDate=2026-11-30', { cookie: adminCookie });
+  const curYm = new Date().toISOString().slice(0, 7);
+  const curDet = await req(baseUrl, `/api/reports/detailed?startDate=${curYm}-01&endDate=${curYm}-31`, { cookie: adminCookie });
   assert.equal(octDet.status, 200);
   assert.equal(novDet.status, 200);
+  assert.equal(curDet.status, 200);
   assert.equal(octDet.body.report.totalCount, 3);
-  assert.equal(novDet.body.report.totalCount, 5);
-  evidence.cases['TC-08'] = { status: 'PASS', octoberCount: octDet.body.report.totalCount, novemberCount: novDet.body.report.totalCount };
+  assert.equal(novDet.body.report.totalCount, curYm === '2026-11' ? 5 : 4);
+  assert.ok(curDet.body.report.totalCount >= 1);
+  evidence.cases['TC-08'] = {
+    status: 'PASS',
+    octoberCount: octDet.body.report.totalCount,
+    novemberCount: novDet.body.report.totalCount,
+    currentMonthCount: curDet.body.report.totalCount,
+  };
 
   // TC-09: Grouped Summary accuracy & Draft/Archived exclusions
   const sumRes = await req(baseUrl, '/api/reports/summary', { cookie: adviserCookie });
@@ -364,12 +375,55 @@ test('DSC OMS Core-Lite CS 213 Complete PostgreSQL Verification Suite', async (t
   assert.ok(!novEdge.body.report.rows.some((t) => t.id === 'task_utc_edge'));
   await adminPool.query('DELETE FROM tasks WHERE id = $1', ['task_utc_edge']);
 
+  // Real-world logic checks: Inactive dept on role change, terminal Event lock, title length on PATCH
+  const inactiveDept = await req(baseUrl, '/api/departments', { method: 'POST', cookie: adminCookie, body: { name: 'Dormant Guild' } });
+  assert.equal(inactiveDept.status, 201);
+  assert.equal(
+    (await req(baseUrl, `/api/departments/${inactiveDept.body.department.id}/status`, {
+      method: 'PATCH',
+      cookie: adminCookie,
+      body: { status: 'Inactive' },
+    })).status,
+    200
+  );
+  assert.equal(
+    (await req(baseUrl, `/api/users/${adminCreateUser.body.user.id}/role`, {
+      method: 'PATCH',
+      cookie: adminCookie,
+      body: { role: 'Member', departmentId: inactiveDept.body.department.id },
+    })).status,
+    400
+  );
+  assert.equal((await req(baseUrl, `/api/departments/${inactiveDept.body.department.id}`, { method: 'DELETE', cookie: adminCookie })).status, 200);
+
+  const compEvt = await req(baseUrl, '/api/events', {
+    method: 'POST',
+    cookie: leadCookie,
+    body: { name: 'Finished Summit', status: 'Completed' },
+  });
+  assert.equal(compEvt.status, 201);
+  assert.equal(
+    (await req(baseUrl, `/api/events/${compEvt.body.event.id}`, {
+      method: 'PATCH',
+      cookie: leadCookie,
+      body: { status: 'Active' },
+    })).status,
+    409
+  );
+  assert.equal(
+    (await req(baseUrl, '/api/tasks/task_101', { method: 'PATCH', cookie: leadCookie, body: { title: 'A' } })).status,
+    400
+  );
+
   evidence.cases['TC-AUDIT-01'] = {
     status: 'PASS',
     eventStaffApiBlocked: 403,
     eventStaffTriggerBlocked: true,
     memberStatusBypassBlocked: 403,
     utcBoundaryExactMatch: true,
+    inactiveDeptRoleBlocked: 400,
+    terminalEventReopenBlocked: 409,
+    shortTitlePatchBlocked: 400,
   };
 
   // TC-12: Audit trail completeness

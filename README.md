@@ -25,7 +25,7 @@ Open **http://127.0.0.1:3000** and sign in with any synthetic classroom account:
 | --- | --- | --- | --- |
 | **Admin** | `admin@dsc.test` | `AdminPass#2026` | Departments, User Accounts, Reports, Data Mart Refresh, Audit Log (**`403` on Event/Task mutations**) |
 | **Adviser** | `adviser@dsc.test` | `AdviserPass#2026` | **Read-only oversight** across all pages, Reports & Audit Log (**`403` on every write**) |
-| **Lead** | `lead@dsc.test` | `LeadPass#2026` | Events, Appointments, Tasks CRUD + Safe Task Delete (**`403` on Admin/Reports/Audit**) |
+| **Lead** | `lead@dsc.test` | `LeadPass#2026` | Events, Appointments, Tasks CRUD + Safe Task Delete + Read-Only Operational Reports (**`403` on Admin/Audit Log/Data Mart Refresh**) |
 | **Executive** | `exec@dsc.test` | `ExecPass#2026` | Own-department Tasks (`Creatives`) (**`403` on Admin/Reports/Audit**) |
 | **Member** | `member@dsc.test` | `MemberPass#2026` | Assigned progress + Accepted **Event Director** on *Demo Git & SQL Workshop* (**`403` on Admin/Reports**) |
 

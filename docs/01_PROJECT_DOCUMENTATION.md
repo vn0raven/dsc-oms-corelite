@@ -44,15 +44,15 @@
 | `FR-03` | Governance | **Core** | `Lead` shall manage Events (`Draft`, `Active`, `Completed`, `Cancelled`) and propose temporary appointments (`Proposed` → `Accepted`/`Declined`/`Ended`). |
 | `FR-04` | Delegation | **Enhancement** | An `Active` Member/Executive holding an `Accepted` `Event Director` appointment on an `Active` Event may create unassigned Event tasks without gaining permanent admin rights (`Event Staff` cannot create Event tasks). |
 | `SEC-01` | Security | **Enhancement** | Users authenticate via PBKDF2-SHA256 hashes and revocable `HttpOnly` sessions (`401` immediately on logout/deactivation). |
-| `SEC-02` | Security | **Core** | Strict Separation of Duties: `Admin` manages governance/reports and is denied (`403`) operational Event/Task writes; `Lead`/`Executive`/`Member` are denied (`403`) Admin/Reports; `Adviser` is read-only (`403` on all writes). |
+| `SEC-02` | Security | **Core** | Strict Separation of Duties: `Admin` manages governance/reports/Data Mart ETL and is denied (`403`) operational Event/Task writes; `Lead` accesses operational Reports read-only (`403` on Admin/Audit/ETL); `Executive`/`Member` are denied (`403`) Admin/Reports/Audit; `Adviser` is read-only (`403` on all writes). |
 | `SEC-03` | Security | **Core** | All SQL queries use `$1..$n` parameterization; app connects as least-privilege `dsc_app` (cannot `DROP TABLE`); DB passwords reside strictly in gitignored `.env`. |
 | `SEC-04` | Auditing | **Core** | Security and data mutations are recorded in `activity_log` with actor ID, name, role, timestamp, target, and `JSONB details`. |
 | `TRX-01` | Transactions | **Enhancement** | Multi-table writes (task creation + audit log, Data Mart refresh) execute inside explicit `BEGIN`/`COMMIT`/`ROLLBACK` transactions; trigger failures roll back all changes (`0` orphan rows). |
 | `TRX-02` | Concurrency | **Core** | Simultaneous proposals for `Event Director` on the same Event allow only `1` commit (`201`) and reject the conflict (`409`) via `ux_event_one_open_director`. |
-| `RPT-01` | Reporting | **Enhancement** | `Admin` and `Adviser` can generate Detailed Task Records filtered by UTC date boundaries, department, and status (excluding `Archived` by default). |
-| `RPT-02` | Reporting | **Enhancement** | `Admin` and `Adviser` can generate a Grouped Summary by department excluding `Archived` tasks and `Draft` events with explicit exclusion counts. |
-| `RPT-03` | Reporting | **Enhancement** | `Admin` and `Adviser` can generate an Exception Report for a cutoff date flagging overdue incomplete tasks and unassigned `High`/`Critical` tasks. |
-| `ADV-01` | Data Mart | **Enhancement** | `Admin` runs an atomic ETL refresh into `dm_dim_month`, `dm_dim_department`, `dm_fact_department_monthly_tasks`, and `dm_etl_runs`, reconciling totals (`Mart == OLTP Non-Archived`) and flagging department dimension drift (`dimensionsSynced`). |
+| `RPT-01` | Reporting | **Enhancement** | `Admin`, `Adviser`, and `Lead` can view Detailed Task Records filtered by UTC date boundaries, department, and status (excluding `Archived` by default). |
+| `RPT-02` | Reporting | **Enhancement** | `Admin`, `Adviser`, and `Lead` can view a Grouped Summary by department excluding `Archived` tasks and `Draft` events with explicit exclusion counts. |
+| `RPT-03` | Reporting | **Enhancement** | `Admin`, `Adviser`, and `Lead` can view an Exception Report for a cutoff date flagging overdue incomplete tasks and unassigned `High`/`Critical` tasks. |
+| `ADV-01` | Data Mart | **Enhancement** | `Admin` runs an atomic ETL refresh into `dm_dim_month`, `dm_dim_department`, `dm_fact_department_monthly_tasks`, and `dm_etl_runs`, reconciling totals (`Mart == OLTP Non-Archived`) and flagging department dimension drift (`dimensionsSynced`); `Adviser` and `Lead` view the reconciled mart read-only. |
 
 ---
 
@@ -78,7 +78,8 @@
 | **Accept / Decline Own Appointment** | Denied (`403`) | Denied (`403`) | **Allowed** | **Allowed** | **Allowed** |
 | **Create / Edit / Assign / Archive Tasks** | Denied (`403`) | Denied (`403`) | **Allowed** | Own Dept | Assigned progress + Accepted Event Dir. task create |
 | **Safe Permanent Delete (`Created` Task)** | Denied (`403`) | Denied (`403`) | **Allowed** | Denied (`403`) | Denied (`403`) |
-| **View Reports & Audit Log** | **Allowed** | **Allowed** | Denied (`403`) | Denied (`403`) | Denied (`403`) |
+| **View Operational Reports (Overview, Summary, Detailed, Exceptions, Data Mart)** | **Allowed** | **Allowed** | **Allowed** (Read-Only) | Denied (`403`) | Denied (`403`) |
+| **View Immutable Audit Log** | **Allowed** | **Allowed** | Denied (`403`) | Denied (`403`) | Denied (`403`) |
 | **Refresh Data Mart (ETL)** | **Allowed** | Denied (`403`) | Denied (`403`) | Denied (`403`) | Denied (`403`) |
 
 ---

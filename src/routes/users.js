@@ -104,6 +104,15 @@ export function createUsersRouter(pool) {
         if (!isOrgWide && !nextDept) {
           throw new ApiError(400, 'VALIDATION_ERROR', 'Converting to an operational role requires departmentId.');
         }
+        if (!isOrgWide) {
+          const { rows: activeDepts } = await client.query(
+            "SELECT id FROM departments WHERE id = $1 AND status = 'Active'",
+            [nextDept]
+          );
+          if (!activeDepts.length) {
+            throw new ApiError(400, 'DEPARTMENT_INVALID', 'Selected department must exist and be Active.');
+          }
+        }
         const { rows } = await client.query(
           `UPDATE users SET role = $1, department_id = $2, updated_at = NOW()
            WHERE id = $3

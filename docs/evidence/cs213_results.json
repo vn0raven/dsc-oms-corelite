@@ -1,5 +1,5 @@
 {
-  "executedAt": "2026-11-29T16:07:27.079Z",
+  "executedAt": "2026-12-04T09:15:18.591Z",
   "dbms": "PostgreSQL 18",
   "schemaTables": 11,
   "cases": {
@@ -11,7 +11,7 @@
     },
     "TC-01": {
       "status": "PASS",
-      "taskId": "task_04930ac6"
+      "taskId": "task_47f3964e"
     },
     "TC-02": {
       "status": "PASS",
@@ -22,7 +22,8 @@
     "TC-04": {
       "status": "PASS",
       "memberDenied": 403,
-      "leadDenied": 403,
+      "leadDeniedUsersAndAudit": 403,
+      "leadReportsRead": 200,
       "adminAllowed": 201
     },
     "TC-SEC-01": {
@@ -77,7 +78,8 @@
     "TC-08": {
       "status": "PASS",
       "octoberCount": 3,
-      "novemberCount": 5
+      "novemberCount": 4,
+      "currentMonthCount": 1
     },
     "TC-09": {
       "status": "PASS",
@@ -110,16 +112,21 @@
       "eventStaffApiBlocked": 403,
       "eventStaffTriggerBlocked": true,
       "memberStatusBypassBlocked": 403,
-      "utcBoundaryExactMatch": true
+      "utcBoundaryExactMatch": true,
+      "inactiveDeptRoleBlocked": 400,
+      "terminalEventReopenBlocked": 409,
+      "shortTitlePatchBlocked": 400
     },
     "TC-12": {
       "status": "PASS",
       "verifiedActions": [
+        "EVENT_CREATED",
+        "DEPARTMENT_DELETED",
+        "DEPARTMENT_STATUS_CHANGED",
+        "DEPARTMENT_CREATED",
         "TASK_UPDATED",
         "EVENT_APPOINTMENT_ACCEPTED",
         "EVENT_APPOINTMENT_PROPOSED",
-        "DEPARTMENT_DELETED",
-        "DEPARTMENT_CREATED",
         "TASK_DELETED",
         "TASK_CREATED",
         "DATAMART_REFRESHED",

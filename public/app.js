@@ -63,7 +63,8 @@ document.getElementById('modal-backdrop').onclick = (e) => {
 const isAdmin = () => state.user?.role === 'Admin';
 const isAdviser = () => state.user?.role === 'Adviser';
 const isLead = () => state.user?.role === 'Lead';
-const canSeeReports = () => ['Admin', 'Adviser'].includes(state.user?.role);
+const canSeeReports = () => ['Admin', 'Adviser', 'Lead'].includes(state.user?.role);
+const canSeeAudit = () => ['Admin', 'Adviser'].includes(state.user?.role);
 
 function navItems() {
   const items = [
@@ -73,9 +74,8 @@ function navItems() {
     ['departments', 'Departments'],
     ['members', 'Members'],
   ];
-  if (canSeeReports()) {
-    items.push(['reports', 'Reports'], ['audit', 'Audit Log']);
-  }
+  if (canSeeReports()) items.push(['reports', 'Reports']);
+  if (canSeeAudit()) items.push(['audit', 'Audit Log']);
   return items;
 }
 
