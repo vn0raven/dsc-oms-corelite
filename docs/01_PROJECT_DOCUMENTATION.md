@@ -6,7 +6,7 @@
 **Prepared for:** Prof. Ivy Kim D. Machica  
 **Project Folder:** `dsc-oms-corelite/`  
 **Database Platform:** PostgreSQL 18 (11-Table Schema: `sql/schema.sql`)  
-**Date:** November 29, 2026
+**Date:** December 2026
 
 ---
 
@@ -42,14 +42,14 @@
 | `FR-01` | Operations | **Core** | Authorized operational roles (`Lead`, `Executive`) shall create, view, search, update, archive/restore, and safely delete eligible unused `Created` tasks; `Admin` shall manage Departments (`Create`/`Rename`/`Deactivate`/`Safe Delete`). |
 | `FR-02` | Integrity | **Core** | PostgreSQL `UNIQUE` indexes shall reject case-insensitive duplicate department names and user emails (`409 Conflict`). |
 | `FR-03` | Governance | **Core** | `Lead` shall manage Events (`Draft`, `Active`, `Completed`, `Cancelled`) and propose temporary appointments (`Proposed` → `Accepted`/`Declined`/`Ended`). |
-| `FR-04` | Delegation | **Enhancement** | An `Active` Member/Executive holding an `Accepted` Event appointment on an `Active` Event may create unassigned Event tasks without gaining permanent admin rights. |
+| `FR-04` | Delegation | **Enhancement** | An `Active` Member/Executive holding an `Accepted` `Event Director` appointment on an `Active` Event may create unassigned Event tasks without gaining permanent admin rights (`Event Staff` cannot create Event tasks). |
 | `SEC-01` | Security | **Enhancement** | Users authenticate via PBKDF2-SHA256 hashes and revocable `HttpOnly` sessions (`401` immediately on logout/deactivation). |
 | `SEC-02` | Security | **Core** | Strict Separation of Duties: `Admin` manages governance/reports and is denied (`403`) operational Event/Task writes; `Lead`/`Executive`/`Member` are denied (`403`) Admin/Reports; `Adviser` is read-only (`403` on all writes). |
 | `SEC-03` | Security | **Core** | All SQL queries use `$1..$n` parameterization; app connects as least-privilege `dsc_app` (cannot `DROP TABLE`); DB passwords reside strictly in gitignored `.env`. |
 | `SEC-04` | Auditing | **Core** | Security and data mutations are recorded in `activity_log` with actor ID, name, role, timestamp, target, and `JSONB details`. |
 | `TRX-01` | Transactions | **Enhancement** | Multi-table writes (task creation + audit log, Data Mart refresh) execute inside explicit `BEGIN`/`COMMIT`/`ROLLBACK` transactions; trigger failures roll back all changes (`0` orphan rows). |
 | `TRX-02` | Concurrency | **Core** | Simultaneous proposals for `Event Director` on the same Event allow only `1` commit (`201`) and reject the conflict (`409`) via `ux_event_one_open_director`. |
-| `RPT-01` | Reporting | **Enhancement** | `Admin` and `Adviser` can generate Detailed Task Records filtered by date range, department, and status (excluding `Archived` by default). |
+| `RPT-01` | Reporting | **Enhancement** | `Admin` and `Adviser` can generate Detailed Task Records filtered by UTC date boundaries, department, and status (excluding `Archived` by default). |
 | `RPT-02` | Reporting | **Enhancement** | `Admin` and `Adviser` can generate a Grouped Summary by department excluding `Archived` tasks and `Draft` events with explicit exclusion counts. |
 | `RPT-03` | Reporting | **Enhancement** | `Admin` and `Adviser` can generate an Exception Report for a cutoff date flagging overdue incomplete tasks and unassigned `High`/`Critical` tasks. |
 | `ADV-01` | Data Mart | **Enhancement** | `Admin` runs an atomic ETL refresh into `dm_dim_month`, `dm_dim_department`, `dm_fact_department_monthly_tasks`, and `dm_etl_runs`, reconciling totals (`Mart == OLTP Non-Archived`) and flagging department dimension drift (`dimensionsSynced`). |
@@ -63,7 +63,7 @@
 3. **Referential Protection & Safe Delete:** Departments and Tasks with active/historical dependencies cannot be hard-deleted (`ON DELETE RESTRICT` + pre-delete checks returning `409 *_DELETE_NOT_SAFE`); only unused departments and unstarted `Created` tasks support permanent `DELETE`.
 4. **PostgreSQL Trigger Guards:**
    - `trg_protect_last_admin`: blocks demoting, deactivating, or deleting the last active `Admin`.
-   - `trg_task_lifecycle_guard`: blocks `Admin`/`Adviser` from inserting tasks at DB level, requires `Active` event + `Accepted` appointment (or `Lead`) for Event tasks, and enforces valid status transitions.
+   - `trg_task_lifecycle_guard`: blocks `Admin`/`Adviser` from inserting tasks at DB level, requires `Active` event + `Accepted` `Event Director` appointment (or `Lead`) for Event tasks, and enforces valid status transitions (non-manager assignees are restricted to `Assigned <-> Ongoing -> Completed`).
 
 ---
 
@@ -108,6 +108,6 @@ flowchart LR
 ### Request-to-Result Walkthrough (`POST /api/events/:id/tasks`)
 1. **Browser:** Accepted Event Director (`member@dsc.test`) submits the **New Event Task** form on *Demo Git & SQL Workshop*.
 2. **Auth Middleware:** Express extracts `dsc_oms_lite_session`, hashes it with SHA-256, and verifies an active row in `auth_sessions` joined with `users.status = 'Active'`.
-3. **SoD & Appointment Check:** Express rejects `Admin` and `Adviser` (`403`), confirms the task payload leaves `assigneeId` unset, and checks `event_appointments` (`status = 'Accepted'`).
+3. **SoD & Appointment Check:** Express rejects `Admin` and `Adviser` (`403`), confirms the task payload leaves `assigneeId` unset, and checks `event_appointments` (`status = 'Accepted' AND role = 'Event Director'`).
 4. **PostgreSQL Transaction (`BEGIN` → `COMMIT`):** Inserts into `tasks` (firing `trg_task_lifecycle_guard` to verify `Active` event & creator authority at DB level) and inserts `EVENT_TASK_CREATED` into `activity_log`. On any error, `ROLLBACK` leaves `0` partial rows.
 5. **Response:** Returns `201 Created` with the saved task JSON.

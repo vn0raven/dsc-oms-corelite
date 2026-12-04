@@ -30,7 +30,7 @@ Major in Data Science\par}
 \end{titlepage}
 \section*{CS 213 – Database Management System (SA 3)}
 \section*{DSC Operations Management System Core-Lite — Project Documentation}
-\textbf{Course:} CS 213 – Database Management System \textbf{Assessment:} SA 3 – Database Application Project \textbf{Prepared for:} Prof. Ivy Kim D. Machica \textbf{Project Folder:} \texttt{dsc-oms-corelite/} \textbf{Database Platform:} PostgreSQL 18 (11-Table Schema: \texttt{sql/schema.sql}) \textbf{Date:} November 29, 2026
+\textbf{Course:} CS 213 – Database Management System \textbf{Assessment:} SA 3 – Database Application Project \textbf{Prepared for:} Prof. Ivy Kim D. Machica \textbf{Project Folder:} \texttt{dsc-oms-corelite/} \textbf{Database Platform:} PostgreSQL 18 (11-Table Schema: \texttt{sql/schema.sql}) \textbf{Date:} December 2026
 
 \subsection*{1. Problem Statement, Scope \& Intended Users}
 \subsubsection*{1.1 What DSC OMS Core-Lite Does}
@@ -65,14 +65,14 @@ Major in Data Science\par}
 \texttt{FR-01} & Operations & \textbf{Core} & Authorized operational roles (\texttt{Lead}, \texttt{Executive}) shall create, view, search, update, archive/restore, and safely delete eligible unused \texttt{Created} tasks; \texttt{Admin} shall manage Departments (\texttt{Create}/\texttt{Rename}/\texttt{Deactivate}/\texttt{Safe Delete}). \\
 \texttt{FR-02} & Integrity & \textbf{Core} & PostgreSQL \texttt{UNIQUE} indexes shall reject case-insensitive duplicate department names and user emails (\texttt{409 Conflict}). \\
 \texttt{FR-03} & Governance & \textbf{Core} & \texttt{Lead} shall manage Events (\texttt{Draft}, \texttt{Active}, \texttt{Completed}, \texttt{Cancelled}) and propose temporary appointments (\texttt{Proposed} → \texttt{Accepted}/\texttt{Declined}/\texttt{Ended}). \\
-\texttt{FR-04} & Delegation & \textbf{Enhancement} & An \texttt{Active} Member/Executive holding an \texttt{Accepted} Event appointment on an \texttt{Active} Event may create unassigned Event tasks without gaining permanent admin rights. \\
+\texttt{FR-04} & Delegation & \textbf{Enhancement} & An \texttt{Active} Member/Executive holding an \texttt{Accepted} \texttt{Event Director} appointment on an \texttt{Active} Event may create unassigned Event tasks without gaining permanent admin rights (\texttt{Event Staff} cannot create Event tasks). \\
 \texttt{SEC-01} & Security & \textbf{Enhancement} & Users authenticate via PBKDF2-SHA256 hashes and revocable \texttt{HttpOnly} sessions (\texttt{401} immediately on logout/deactivation). \\
 \texttt{SEC-02} & Security & \textbf{Core} & Strict Separation of Duties: \texttt{Admin} manages governance/reports and is denied (\texttt{403}) operational Event/Task writes; \texttt{Lead}/\texttt{Executive}/\texttt{Member} are denied (\texttt{403}) Admin/Reports; \texttt{Adviser} is read-only (\texttt{403} on all writes). \\
 \texttt{SEC-03} & Security & \textbf{Core} & All SQL queries use \texttt{\$1..\$n} parameterization; app connects as least-privilege \texttt{dsc\_app} (cannot \texttt{DROP TABLE}); DB passwords reside strictly in gitignored \texttt{.env}. \\
 \texttt{SEC-04} & Auditing & \textbf{Core} & Security and data mutations are recorded in \texttt{activity\_log} with actor ID, name, role, timestamp, target, and \texttt{JSONB details}. \\
 \texttt{TRX-01} & Transactions & \textbf{Enhancement} & Multi-table writes (task creation + audit log, Data Mart refresh) execute inside explicit \texttt{BEGIN}/\texttt{COMMIT}/\texttt{ROLLBACK} transactions; trigger failures roll back all changes (\texttt{0} orphan rows). \\
 \texttt{TRX-02} & Concurrency & \textbf{Core} & Simultaneous proposals for \texttt{Event Director} on the same Event allow only \texttt{1} commit (\texttt{201}) and reject the conflict (\texttt{409}) via \texttt{ux\_event\_one\_open\_director}. \\
-\texttt{RPT-01} & Reporting & \textbf{Enhancement} & \texttt{Admin} and \texttt{Adviser} can generate Detailed Task Records filtered by date range, department, and status (excluding \texttt{Archived} by default). \\
+\texttt{RPT-01} & Reporting & \textbf{Enhancement} & \texttt{Admin} and \texttt{Adviser} can generate Detailed Task Records filtered by UTC date boundaries, department, and status (excluding \texttt{Archived} by default). \\
 \texttt{RPT-02} & Reporting & \textbf{Enhancement} & \texttt{Admin} and \texttt{Adviser} can generate a Grouped Summary by department excluding \texttt{Archived} tasks and \texttt{Draft} events with explicit exclusion counts. \\
 \texttt{RPT-03} & Reporting & \textbf{Enhancement} & \texttt{Admin} and \texttt{Adviser} can generate an Exception Report for a cutoff date flagging overdue incomplete tasks and unassigned \texttt{High}/\texttt{Critical} tasks. \\
 \texttt{ADV-01} & Data Mart & \textbf{Enhancement} & \texttt{Admin} runs an atomic ETL refresh into \texttt{dm\_dim\_month}, \texttt{dm\_dim\_department}, \texttt{dm\_fact\_department\_monthly\_tasks}, and \texttt{dm\_etl\_runs}, reconciling totals (\texttt{Mart == OLTP Non-Archived}) and flagging department dimension drift (\texttt{dimensionsSynced}). \\
@@ -85,7 +85,7 @@ Major in Data Science\par}
 \item \textbf{Referential Protection \& Safe Delete:} Departments and Tasks with active/historical dependencies cannot be hard-deleted (\texttt{ON DELETE RESTRICT} + pre-delete checks returning \texttt{409 *\_DELETE\_NOT\_SAFE}); only unused departments and unstarted \texttt{Created} tasks support permanent \texttt{DELETE}.
 \item \textbf{PostgreSQL Trigger Guards:}
 \item \texttt{trg\_protect\_last\_admin}: blocks demoting, deactivating, or deleting the last active \texttt{Admin}.
-\item \texttt{trg\_task\_lifecycle\_guard}: blocks \texttt{Admin}/\texttt{Adviser} from inserting tasks at DB level, requires \texttt{Active} event + \texttt{Accepted} appointment (or \texttt{Lead}) for Event tasks, and enforces valid status transitions.
+\item \texttt{trg\_task\_lifecycle\_guard}: blocks \texttt{Admin}/\texttt{Adviser} from inserting tasks at DB level, requires \texttt{Active} event + \texttt{Accepted} \texttt{Event Director} appointment (or \texttt{Lead}) for Event tasks, and enforces valid status transitions (non-manager assignees are restricted to \texttt{Assigned <-> Ongoing -> Completed}).
 \end{enumerate}
 \subsection*{4. Strict 5-Role Permission Matrix (Page 4 Separation of Duties)}
 \begin{longtable}{p{0.153\textwidth} p{0.153\textwidth} p{0.153\textwidth} p{0.153\textwidth} p{0.153\textwidth} p{0.153\textwidth}}
@@ -110,7 +110,7 @@ Sign In / Sign Out \& View Directory & Allowed & Allowed & Allowed & Allowed & A
 \begin{enumerate}
 \item \textbf{Browser:} Accepted Event Director (\texttt{member@dsc.test}) submits the \textbf{New Event Task} form on \emph{Demo Git \& SQL Workshop}.
 \item \textbf{Auth Middleware:} Express extracts \texttt{dsc\_oms\_lite\_session}, hashes it with SHA-256, and verifies an active row in \texttt{auth\_sessions} joined with \texttt{users.status = 'Active'}.
-\item \textbf{SoD \& Appointment Check:} Express rejects \texttt{Admin} and \texttt{Adviser} (\texttt{403}), confirms the task payload leaves \texttt{assigneeId} unset, and checks \texttt{event\_appointments} (\texttt{status = 'Accepted'}).
+\item \textbf{SoD \& Appointment Check:} Express rejects \texttt{Admin} and \texttt{Adviser} (\texttt{403}), confirms the task payload leaves \texttt{assigneeId} unset, and checks \texttt{event\_appointments} (\texttt{status = 'Accepted' AND role = 'Event Director'}).
 \item \textbf{PostgreSQL Transaction (`BEGIN` → `COMMIT`):} Inserts into \texttt{tasks} (firing \texttt{trg\_task\_lifecycle\_guard} to verify \texttt{Active} event \& creator authority at DB level) and inserts \texttt{EVENT\_TASK\_CREATED} into \texttt{activity\_log}. On any error, \texttt{ROLLBACK} leaves \texttt{0} partial rows.
 \item \textbf{Response:} Returns \texttt{201 Created} with the saved task JSON.
 \end{enumerate}

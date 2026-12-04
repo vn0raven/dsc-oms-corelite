@@ -574,13 +574,6 @@ window.addEventListener('DOMContentLoaded', async () => {{
 <body>{cover}{sections}</body>
 </html>"""
 
-    demo_blocks = parse_md((DOCS / "05_LIVE_DEMO_GUIDE.md").read_text(encoding="utf-8"), [0])
-    demo_html = f"""<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><style>{DOC_CSS}</style></head>
-<body>{render_blocks_html(demo_blocks)}</body>
-</html>"""
-
     test_report_html = f"""<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><style>{DOC_CSS}</style></head>
@@ -590,16 +583,13 @@ window.addEventListener('DOMContentLoaded', async () => {{
     pdf_doc = EXPORTS / "DSC-OMS-CoreLite-Complete-Documentation.pdf"
     docx_doc = EXPORTS / "DSC-OMS-CoreLite-Complete-Documentation.docx"
     tex_doc = EXPORTS / "DSC-OMS-CoreLite-Complete-Documentation.tex"
-    pdf_demo = EXPORTS / "DSC-OMS-CoreLite-Live-Demo-Guide.pdf"
     pdf_test = EXPORTS / "DSC-OMS-CoreLite-Test-Plan-and-Report.pdf"
 
     diagram_pngs: list[bytes] = []
     with tempfile.TemporaryDirectory() as tmp:
         html_path = Path(tmp) / "full.html"
-        demo_path = Path(tmp) / "demo.html"
         test_path = Path(tmp) / "test_report.html"
         html_path.write_text(full_html, encoding="utf-8")
-        demo_path.write_text(demo_html, encoding="utf-8")
         test_path.write_text(test_report_html, encoding="utf-8")
 
         with sync_playwright() as p:
@@ -625,16 +615,6 @@ window.addEventListener('DOMContentLoaded', async () => {{
                 margin={"top": "0.65in", "bottom": "0.65in", "left": "0.65in", "right": "0.65in"},
             )
 
-            demo_page = browser.new_page()
-            demo_page.goto(demo_path.as_uri(), wait_until="networkidle")
-            demo_page.emulate_media(media="print")
-            demo_page.pdf(
-                path=str(pdf_demo),
-                format="Letter",
-                print_background=True,
-                margin={"top": "0.65in", "bottom": "0.65in", "left": "0.65in", "right": "0.65in"},
-            )
-
             test_page = browser.new_page(viewport={"width": 1100, "height": 900}, device_scale_factor=2)
             test_page.goto(test_path.as_uri(), wait_until="networkidle")
             test_page.emulate_media(media="print")
@@ -655,7 +635,6 @@ window.addEventListener('DOMContentLoaded', async () => {{
     print(f"PDF  -> {pdf_doc} ({pdf_doc.stat().st_size} bytes)")
     print(f"DOCX -> {docx_doc} ({docx_doc.stat().st_size} bytes)")
     print(f"TEX  -> {tex_doc} ({tex_doc.stat().st_size} bytes)")
-    print(f"DEMO -> {pdf_demo} ({pdf_demo.stat().st_size} bytes)")
     print(f"TEST -> {pdf_test} ({pdf_test.stat().st_size} bytes)")
 
 
