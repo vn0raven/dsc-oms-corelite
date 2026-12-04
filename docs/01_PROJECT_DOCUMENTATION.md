@@ -64,6 +64,7 @@
 4. **PostgreSQL Trigger Guards:**
    - `trg_protect_last_admin`: blocks demoting, deactivating, or deleting the last active `Admin`.
    - `trg_task_lifecycle_guard`: blocks `Admin`/`Adviser` from inserting tasks at DB level, requires `Active` event + `Accepted` `Event Director` appointment (or `Lead`) for Event tasks, and enforces valid status transitions (non-manager assignees are restricted to `Assigned <-> Ongoing -> Completed`).
+5. **Operational & Privacy Guards:** `Archived` tasks are read-only until restored (`409`); closing an Event (`Completed`/`Cancelled`) locks its state (`409`) and auto-ends open appointments; `Admin` cannot self-demote or self-deactivate (`409`); `Executive` non-Event assignments are scoped to their own department (`403`); `POST /api/auth/change-password` revokes other active sessions; and `GET /api/users` masks other members' emails for `Executive`/`Member`.
 
 ---
 
