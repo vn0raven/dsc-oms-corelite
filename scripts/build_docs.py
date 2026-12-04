@@ -531,9 +531,10 @@ def main() -> None:
         if seal_png
         else ""
     )
-    cover = f"""
+    def make_cover(title_text: str) -> str:
+        return f"""
     <div class="cover">
-      <div class="cover-title">{html.escape(COVER_TITLE)}</div>
+      <div class="cover-title">{html.escape(title_text)}</div>
       {seal_img_tag}
       <p class="cover-line">A Research Paper Presented to the Faculty of the</p>
       <p class="cover-line cover-bold">COLLEGE OF INFORMATION AND COMPUTING</p>
@@ -548,6 +549,9 @@ def main() -> None:
       <p class="cover-line">{html.escape(COVER_DATE)}</p>
     </div>
     """
+
+    cover = make_cover(COVER_TITLE)
+    test_cover = make_cover("TEST PLAN AND EXECUTED TEST REPORT: DSC OMS CORE-LITE")
 
     full_html = f"""<!DOCTYPE html>
 <html lang="en">
@@ -577,17 +581,26 @@ window.addEventListener('DOMContentLoaded', async () => {{
 <body>{render_blocks_html(demo_blocks)}</body>
 </html>"""
 
+    test_report_html = f"""<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><style>{DOC_CSS}</style></head>
+<body>{test_cover}<div>{render_blocks_html(parsed_docs[3])}</div></body>
+</html>"""
+
     pdf_doc = EXPORTS / "DSC-OMS-CoreLite-Complete-Documentation.pdf"
     docx_doc = EXPORTS / "DSC-OMS-CoreLite-Complete-Documentation.docx"
     tex_doc = EXPORTS / "DSC-OMS-CoreLite-Complete-Documentation.tex"
     pdf_demo = EXPORTS / "DSC-OMS-CoreLite-Live-Demo-Guide.pdf"
+    pdf_test = EXPORTS / "DSC-OMS-CoreLite-Test-Plan-and-Report.pdf"
 
     diagram_pngs: list[bytes] = []
     with tempfile.TemporaryDirectory() as tmp:
         html_path = Path(tmp) / "full.html"
         demo_path = Path(tmp) / "demo.html"
+        test_path = Path(tmp) / "test_report.html"
         html_path.write_text(full_html, encoding="utf-8")
         demo_path.write_text(demo_html, encoding="utf-8")
+        test_path.write_text(test_report_html, encoding="utf-8")
 
         with sync_playwright() as p:
             browser = p.chromium.launch()
@@ -621,6 +634,19 @@ window.addEventListener('DOMContentLoaded', async () => {{
                 print_background=True,
                 margin={"top": "0.65in", "bottom": "0.65in", "left": "0.65in", "right": "0.65in"},
             )
+
+            test_page = browser.new_page(viewport={"width": 1100, "height": 900}, device_scale_factor=2)
+            test_page.goto(test_path.as_uri(), wait_until="networkidle")
+            test_page.emulate_media(media="print")
+            test_page.pdf(
+                path=str(pdf_test),
+                format="Letter",
+                print_background=True,
+                display_header_footer=True,
+                header_template="<span></span>",
+                footer_template='<div style="font-size:8.5pt;font-family:\'Times New Roman\',serif;width:100%;text-align:center;">Page <span class="pageNumber"></span> of <span class="totalPages"></span></div>',
+                margin={"top": "0.65in", "bottom": "0.65in", "left": "0.65in", "right": "0.65in"},
+            )
             browser.close()
 
     build_docx(parsed_docs, diagram_pngs, seal_png, docx_doc)
@@ -630,6 +656,7 @@ window.addEventListener('DOMContentLoaded', async () => {{
     print(f"DOCX -> {docx_doc} ({docx_doc.stat().st_size} bytes)")
     print(f"TEX  -> {tex_doc} ({tex_doc.stat().st_size} bytes)")
     print(f"DEMO -> {pdf_demo} ({pdf_demo.stat().st_size} bytes)")
+    print(f"TEST -> {pdf_test} ({pdf_test.stat().st_size} bytes)")
 
 
 if __name__ == "__main__":
