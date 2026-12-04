@@ -23,10 +23,14 @@ DOCS = ROOT / "docs"
 EXPORTS = DOCS / "exports"
 SEAL_PATH = DOCS / "assets" / "usep_seal.png"
 
-COVER_TITLE = "DESIGN OF DSC OMS CORE-LITE: A NORMALIZED POSTGRESQL SYSTEM FOR STUDENT ORGANIZATIONS"
+COVER_UNI = "University of Southeastern Philippines"
 COVER_SUBJECT = "CS 213 – Database Management System"
+COVER_ASSESSMENT = "SA 3 – Database Application Project"
+COVER_TITLE = "DSC OMS Core-Lite"
 COVER_AUTHOR = "Vhon Raven Dingal"
-COVER_DATE = "December 2026"
+COVER_SECTION = "BSCS - DS - 2"
+COVER_INSTRUCTOR = "Ivy Kim D. Machica"
+COVER_DATE = "December 4, 2026"
 
 INPUT_DOCS = [
     DOCS / "01_PROJECT_DOCUMENTATION.md",
@@ -213,13 +217,13 @@ def render_blocks_html(blocks: list[Block]) -> str:
 
 DOC_CSS = """
 body { font-family: "Times New Roman", Georgia, serif; color: #000; font-size: 10.2pt; line-height: 1.42; margin: 0; }
-.cover { page-break-after: always; break-after: page; padding-top: 0.35in; text-align: center; font-size: 12pt; line-height: 1.55; }
-.cover .cover-title { font-size: 15pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3pt; margin: 0 auto 24pt; max-width: 6.4in; line-height: 1.35; }
-.cover .cover-seal { width: 1.65in; height: 1.65in; object-fit: contain; display: block; margin: 0 auto 26pt; }
-.cover .cover-line { margin: 0; }
-.cover .cover-bold { font-weight: bold; }
-.cover .cover-rule { width: 3.4in; border: none; border-top: 1pt solid #000; margin: 20pt auto; }
-.cover .cover-author { font-weight: bold; margin-top: 6pt; }
+.cover { page-break-after: always; break-after: page; padding-top: 0.65in; text-align: center; color: #1e293b; }
+.cover .cover-seal { width: 1.7in; height: 1.7in; object-fit: contain; display: block; margin: 0 auto 14pt; }
+.cover .cover-uni { font-size: 13pt; font-weight: bold; margin: 0 0 26pt; }
+.cover .cover-subject { font-size: 20pt; font-weight: bold; margin: 0 0 8pt; }
+.cover .cover-assessment { font-size: 15pt; font-weight: bold; margin: 0 0 18pt; }
+.cover .cover-title { font-size: 16pt; font-weight: bold; margin: 0 auto 40pt; max-width: 6.2in; line-height: 1.35; }
+.cover .cover-meta { font-size: 11pt; line-height: 1.85; margin: 0; }
 h1 { font-size: 15pt; margin: 16pt 0 6pt; page-break-after: avoid; break-after: avoid; }
 h2 { font-size: 12.5pt; margin: 13pt 0 5pt; page-break-after: avoid; break-after: avoid; }
 h3 { font-size: 11pt; margin: 10pt 0 4pt; page-break-after: avoid; break-after: avoid; }
@@ -291,24 +295,20 @@ def build_docx(parsed_docs: list[list[Block]], diagram_pngs: list[bytes], seal_p
             '<w:spacing w:before="180" w:after="240"/></w:pPr></w:p>'
         )
 
-    # USeP CIC Cover Page
-    body_xml.append(p_xml(COVER_TITLE, bold=True, size_half_pt=28, center=True, after=320))
+    # CS 213 SA 3 Cover Page
     if seal_png:
         seal_rid = f"rId{len(img_rels) + 1}"
         img_rels.append((seal_rid, "media/usep_seal.png", seal_png))
-        seal_emu = 1480000  # ~1.62 in
+        seal_emu = 1520000  # ~1.66 in
         body_xml.append(docx_image_para(seal_rid, seal_emu, seal_emu, 100, "usep_seal.png"))
-    body_xml.append(p_xml("A Research Paper Presented to the Faculty of the", size_half_pt=24, center=True, after=60))
-    body_xml.append(p_xml("COLLEGE OF INFORMATION AND COMPUTING", bold=True, size_half_pt=24, center=True, after=60))
-    body_xml.append(p_xml("University of Southeastern Philippines Davao City", size_half_pt=24, center=True, after=120))
-    body_xml.append(rule_xml())
-    body_xml.append(p_xml("In Partial Fulfillment of the Requirement for the Subject", size_half_pt=24, center=True, after=80))
-    body_xml.append(p_xml(COVER_SUBJECT, bold=True, size_half_pt=24, center=True, after=80))
-    body_xml.append(p_xml("Bachelor of Science in Computer Science", size_half_pt=24, center=True, after=60))
-    body_xml.append(p_xml("Major in Data Science", size_half_pt=24, center=True, after=120))
-    body_xml.append(rule_xml())
-    body_xml.append(p_xml(COVER_AUTHOR, bold=True, size_half_pt=24, center=True, after=80))
-    body_xml.append(p_xml(COVER_DATE, size_half_pt=24, center=True, after=100))
+    body_xml.append(p_xml(COVER_UNI, bold=True, size_half_pt=26, center=True, after=320))
+    body_xml.append(p_xml(COVER_SUBJECT, bold=True, size_half_pt=40, center=True, after=120))
+    body_xml.append(p_xml(COVER_ASSESSMENT, bold=True, size_half_pt=30, center=True, after=220))
+    body_xml.append(p_xml(COVER_TITLE, bold=True, size_half_pt=32, center=True, after=480))
+    body_xml.append(p_xml(f"Submitted by: {COVER_AUTHOR}", size_half_pt=22, center=True, after=120))
+    body_xml.append(p_xml(f"Course & Section: {COVER_SECTION}", size_half_pt=22, center=True, after=120))
+    body_xml.append(p_xml(f"Submitted to: {COVER_INSTRUCTOR}", size_half_pt=22, center=True, after=120))
+    body_xml.append(p_xml(f"Date: {COVER_DATE}", size_half_pt=22, center=True, after=120))
 
     for blocks in parsed_docs:
         body_xml.append('<w:p><w:r><w:br w:type="page"/></w:r></w:p>')
@@ -449,25 +449,21 @@ def build_latex(parsed_docs: list[list[Block]], out_path: Path) -> None:
         r"\begin{document}",
         r"\begin{titlepage}",
         r"\centering",
-        r"\vspace*{0.25in}",
-        rf"{{\Large\bfseries {tex_escape(COVER_TITLE)}\par}}",
-        r"\vspace{0.35in}",
+        r"\vspace*{0.5in}",
         r"\includegraphics[width=1.65in]{../assets/usep_seal.png}\par",
+        r"\vspace{0.18in}",
+        rf"{{\large\bfseries {tex_escape(COVER_UNI)}\par}}",
         r"\vspace{0.35in}",
-        r"{\large A Research Paper Presented to the Faculty of the\\",
-        r"\textbf{COLLEGE OF INFORMATION AND COMPUTING}\\",
-        r"University of Southeastern Philippines Davao City\par}",
-        r"\vspace{0.25in}",
-        r"\rule{3.4in}{0.8pt}\par",
-        r"\vspace{0.25in}",
-        r"{\large In Partial Fulfillment of the Requirement for the Subject\\",
-        rf"\textbf{{{tex_escape(COVER_SUBJECT)}}}\\",
-        r"Bachelor of Science in Computer Science\\",
-        r"Major in Data Science\par}",
-        r"\vspace{0.25in}",
-        r"\rule{3.4in}{0.8pt}\par",
-        r"\vspace{0.25in}",
-        rf"{{\large \textbf{{{tex_escape(COVER_AUTHOR)}}}\\[4pt] {tex_escape(COVER_DATE)}\par}}",
+        rf"{{\LARGE\bfseries {tex_escape(COVER_SUBJECT)}\par}}",
+        r"\vspace{0.1in}",
+        rf"{{\Large\bfseries {tex_escape(COVER_ASSESSMENT)}\par}}",
+        r"\vspace{0.22in}",
+        rf"{{\Large\bfseries {tex_escape(COVER_TITLE)}\par}}",
+        r"\vspace{0.5in}",
+        rf"{{\normalsize Submitted by: {tex_escape(COVER_AUTHOR)}\\[6pt]",
+        rf"Course \& Section: {tex_escape(COVER_SECTION)}\\[6pt]",
+        rf"Submitted to: {tex_escape(COVER_INSTRUCTOR)}\\[6pt]",
+        rf"Date: {tex_escape(COVER_DATE)}\par}}",
         r"\end{titlepage}",
     ]
 
@@ -534,24 +530,20 @@ def main() -> None:
     def make_cover(title_text: str) -> str:
         return f"""
     <div class="cover">
-      <div class="cover-title">{html.escape(title_text)}</div>
       {seal_img_tag}
-      <p class="cover-line">A Research Paper Presented to the Faculty of the</p>
-      <p class="cover-line cover-bold">COLLEGE OF INFORMATION AND COMPUTING</p>
-      <p class="cover-line">University of Southeastern Philippines Davao City</p>
-      <hr class="cover-rule" />
-      <p class="cover-line">In Partial Fulfillment of the Requirement for the Subject</p>
-      <p class="cover-line cover-bold" style="margin:6pt 0;">{html.escape(COVER_SUBJECT)}</p>
-      <p class="cover-line">Bachelor of Science in Computer Science</p>
-      <p class="cover-line">Major in Data Science</p>
-      <hr class="cover-rule" />
-      <p class="cover-line cover-author">{html.escape(COVER_AUTHOR)}</p>
-      <p class="cover-line">{html.escape(COVER_DATE)}</p>
+      <p class="cover-uni">{html.escape(COVER_UNI)}</p>
+      <p class="cover-subject">{html.escape(COVER_SUBJECT)}</p>
+      <p class="cover-assessment">{html.escape(COVER_ASSESSMENT)}</p>
+      <p class="cover-title">{html.escape(title_text)}</p>
+      <p class="cover-meta">Submitted by: {html.escape(COVER_AUTHOR)}</p>
+      <p class="cover-meta">Course &amp; Section: {html.escape(COVER_SECTION)}</p>
+      <p class="cover-meta">Submitted to: {html.escape(COVER_INSTRUCTOR)}</p>
+      <p class="cover-meta">Date: {html.escape(COVER_DATE)}</p>
     </div>
     """
 
     cover = make_cover(COVER_TITLE)
-    test_cover = make_cover("TEST PLAN AND EXECUTED TEST REPORT: DSC OMS CORE-LITE")
+    test_cover = make_cover("DSC OMS Core-Lite: Test Plan and Executed Test Report")
 
     full_html = f"""<!DOCTYPE html>
 <html lang="en">
