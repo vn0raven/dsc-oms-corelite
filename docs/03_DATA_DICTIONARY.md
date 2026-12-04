@@ -92,6 +92,11 @@
 - **`dm_fact_department_monthly_tasks`**: `PRIMARY KEY (month_key, department_key)`, `open_count`, `completed_count`, `overdue_count`, `avg_progress NUMERIC(5,2)`, `loaded_at`.
 - **`dm_etl_runs`**: `id (PK)`, `started_at`, `completed_at`, `triggered_by (FK -> users.id)`, `source_task_count`, `mart_task_count`, `reconciled BOOLEAN`.
 
+### Rationale: Why an Operations Data Mart?
+- **CS 213 Advanced Feature (`ADV-01` / `TC-11`):** Implements a verifiable Star Schema warehousing design aligned with a student organization's scale rather than artificial horizontal sharding.
+- **OLTP vs. OLAP Separation:** Isolates monthly and quarterly department KPI aggregations (`open_count`, `completed_count`, `overdue_count`, `avg_progress`) from live operational task writes.
+- **Auditable 1:1 Reconciliation & Drift Detection:** `dm_etl_runs` records every Admin refresh actor, timestamp, and `Mart == OLTP` verification while flagging department rename drift (`dimensionsSynced`) until refreshed.
+
 ---
 
 ## 3. Indexes & PL/pgSQL Trigger Design Rationale

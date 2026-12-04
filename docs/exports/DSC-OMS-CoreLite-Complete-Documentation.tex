@@ -259,6 +259,12 @@ Following CS 213 design methodology, \textbf{DSC OMS Core-Lite} is modeled acros
 \item \textbf{`dm\_fact\_department\_monthly\_tasks`}: \texttt{PRIMARY KEY (month\_key, department\_key)}, \texttt{open\_count}, \texttt{completed\_count}, \texttt{overdue\_count}, \texttt{avg\_progress NUMERIC(5,2)}, \texttt{loaded\_at}.
 \item \textbf{`dm\_etl\_runs`}: \texttt{id (PK)}, \texttt{started\_at}, \texttt{completed\_at}, \texttt{triggered\_by (FK -> users.id)}, \texttt{source\_task\_count}, \texttt{mart\_task\_count}, \texttt{reconciled BOOLEAN}.
 \end{itemize}
+\subsubsection*{Rationale: Why an Operations Data Mart?}
+\begin{itemize}
+\item \textbf{CS 213 Advanced Feature (`ADV-01` / `TC-11`):} Implements a verifiable Star Schema warehousing design aligned with a student organization's scale rather than artificial horizontal sharding.
+\item \textbf{OLTP vs. OLAP Separation:} Isolates monthly and quarterly department KPI aggregations (\texttt{open\_count}, \texttt{completed\_count}, \texttt{overdue\_count}, \texttt{avg\_progress}) from live operational task writes.
+\item \textbf{Auditable 1:1 Reconciliation \& Drift Detection:} \texttt{dm\_etl\_runs} records every Admin refresh actor, timestamp, and \texttt{Mart == OLTP} verification while flagging department rename drift (\texttt{dimensionsSynced}) until refreshed.
+\end{itemize}
 \subsection*{3. Indexes \& PL/pgSQL Trigger Design Rationale}
 \begin{itemize}
 \item \textbf{Partial Unique Index (`ux\_event\_one\_open\_director`)}: \texttt{UNIQUE (event\_id) WHERE role = 'Event Director' AND status IN ('Proposed', 'Accepted')} pushes concurrency safety into PostgreSQL's storage engine, returning SQLSTATE \texttt{23505} (\texttt{409}) under parallel requests.
